@@ -299,8 +299,11 @@ gameaudio::Cue AMapwarRunner::PoseAt(FVector Feet,float Heading,float Crouch,boo
         state.crouch=Crouch;state.air=Air;
         frame=&Playback.advance(Geometry->animations,state,Dt);
         SetWeapon(static_cast<district::Weapon>(Playback.equipped));
-        Armed=state.armed;
-        Attachment->SetVisibility(Armed,true);
+        if (Armed!=state.armed) {
+            // Propagating visibility dirties the rotor's render state even when the flag is unchanged.
+            Armed=state.armed;
+            Attachment->SetVisibility(Armed,true);
+        }
     }
     Authored=animate;
     // Leave the brief knockout at the point of impact, then join the new spawn.

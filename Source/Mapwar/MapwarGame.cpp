@@ -41,6 +41,8 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderTimer.h"
+#include "DynamicRHI.h"
+#include "HAL/IConsoleManager.h"
 #include "Serialization/JsonSerializer.h"
 #include "ProceduralMeshComponent.h"
 #include "TextureResource.h"
@@ -1597,8 +1599,13 @@ void AMapwarController::FlushFrameTelemetry(double Now, bool Synchronous) {
     const double sessionSeconds=Now-telemetry.SessionStartAt;
     const double windowSeconds=Now-report.StartedAt;
     const FDateTime sessionUtc=telemetry.SessionStartUtc;
+    int32 width=0,height=0;
+    GetViewportSize(width,height);
+    const float limit=GEngine->GetMaxFPS();
+    static const auto* vsyncCVar=IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"));
+    const int32 vsync=vsyncCVar->GetInt();
     // Routine formatting and file logging run outside the game thread. EndPlay writes the last partial window before shutdown.
-    auto writeReport=[report,sessionSeconds,windowSeconds,sessionUtc] {
+    auto writeReport=[report,sessionSeconds,windowSeconds,sessionUtc,width,height,limit,vsync] {
         const auto percentile=[&](double fraction) {
             const uint32 target=FMath::Max(1,FMath::CeilToInt(fraction*report.Frames));
             uint32 cumulative=0;
@@ -1608,24 +1615,29 @@ void AMapwarController::FlushFrameTelemetry(double Now, bool Synchronous) {
             }
             return 256;
         };
-        const TCHAR* role=report.Host ? TEXT("host") : TEXT("guest");
+        const TCHAR* role=report.Role==EFrameRole::Solo ? TEXT("solo") :
+                          report.Role==EFrameRole::Host ? TEXT("host") : TEXT("guest");
+        const auto gpuTime=[](double ms) {
+            return ms>0 ? FString::Printf(TEXT("%.2f"),ms) : FString(TEXT("unavailable"));
+        };
         const FString summaryUtc=(sessionUtc+FTimespan::FromSeconds(sessionSeconds)).ToIso8601();
         UE_LOG(LogMapwarPerformance,Display,
-            TEXT("MAPWAR_FRAME_SUMMARY utc=%s role=%s round=%d mode=%d map=%d players_max=%d session_s=%.3f window_s=%.3f frames=%u mean_ms=%.2f p50_ms=%d p95_ms=%d p99_ms=%d max_ms=%.2f over33=%u over50=%u over100=%u background_frames=%u dt_max_ms=%.2f tick_max_ms=%.2f online_input_max_ms=%.2f room_pump_max_ms=%.2f update_players_max_ms=%.2f draw_hud_max_ms=%.2f engine_game_cpu_max_ms=%.2f render_cpu_max_ms=%.2f rhi_cpu_max_ms=%.2f swap_buffer_max_ms=%.2f hitch_threshold_ms=33.3 hitch_bursts=%u detail_cap=4 details_dropped=%u frame_basis=tick_start_to_start engine_time_sample=latest gpu_ms=unavailable"),
+            TEXT("MAPWAR_FRAME_SUMMARY utc=%s role=%s round=%d mode=%d map=%d players_max=%d session_s=%.3f window_s=%.3f frames=%u mean_ms=%.2f p50_ms=%d p95_ms=%d p99_ms=%d max_ms=%.2f over33=%u over50=%u over100=%u background_frames=%u dt_max_ms=%.2f tick_max_ms=%.2f online_input_max_ms=%.2f room_pump_max_ms=%.2f update_players_max_ms=%.2f draw_hud_max_ms=%.2f engine_game_cpu_max_ms=%.2f render_cpu_max_ms=%.2f rhi_cpu_max_ms=%.2f swap_buffer_max_ms=%.2f hitch_threshold_ms=33.3 hitch_bursts=%u detail_cap=4 details_dropped=%u frame_basis=tick_start_to_start engine_time_sample=latest gpu_mean_ms=%s gpu_samples=%u viewport=%dx%d cap_fps=%.2f vsync=%d"),
             *summaryUtc,role,report.Round,report.Mode,report.Map,report.PlayersMax,sessionSeconds,windowSeconds,
             report.Frames,report.SumFrameMs/report.Frames,percentile(.5),percentile(.95),percentile(.99),
             report.MaxFrameMs,report.Over33,report.Over50,report.Over100,report.BackgroundFrames,
             report.MaxDtMs,report.MaxTickMs,report.MaxOnlineMs,report.MaxPumpMs,report.MaxPlayersMs,report.MaxHudMs,
             report.MaxEngineGameMs,report.MaxRenderMs,report.MaxRhiMs,report.MaxSwapMs,
-            report.TotalHitchBursts,report.DroppedHitchDetails);
+            report.TotalHitchBursts,report.DroppedHitchDetails,
+            *gpuTime(report.GpuSamples ? report.SumGpuMs/report.GpuSamples : 0),report.GpuSamples,width,height,limit,vsync);
         for (int i=0;i<report.HitchBursts;++i) {
             const auto& h=report.Hitches[i];
             const FString hitchUtc=(sessionUtc+FTimespan::FromSeconds(h.PeakSeconds)).ToIso8601();
             UE_LOG(LogMapwarPerformance,Display,
-                TEXT("MAPWAR_HITCH utc=%s role=%s round=%d mode=%d map=%d session_s=%.3f burst_start_s=%.3f end_s=%.3f frame=%llu burst_frames=%d peak_frame_ms=%.2f dt_ms=%.2f tick_ms=%.2f online_input_ms=%.2f room_pump_ms=%.2f update_players_ms=%.2f draw_hud_ms=%.2f engine_game_cpu_ms=%.2f render_cpu_ms=%.2f rhi_cpu_ms=%.2f swap_buffer_ms=%.2f foreground=%d sector20m_x=%d sector20m_y=%d engine_time_sample=latest gpu_ms=unavailable"),
+                TEXT("MAPWAR_HITCH utc=%s role=%s round=%d mode=%d map=%d session_s=%.3f burst_start_s=%.3f end_s=%.3f frame=%llu burst_frames=%d peak_frame_ms=%.2f dt_ms=%.2f tick_ms=%.2f online_input_ms=%.2f room_pump_ms=%.2f update_players_ms=%.2f draw_hud_ms=%.2f engine_game_cpu_ms=%.2f render_cpu_ms=%.2f rhi_cpu_ms=%.2f swap_buffer_ms=%.2f foreground=%d sector20m_x=%d sector20m_y=%d engine_time_sample=latest gpu_ms=%s"),
                 *hitchUtc,role,report.Round,report.Mode,report.Map,h.PeakSeconds,h.AtSeconds,h.EndSeconds,static_cast<unsigned long long>(h.Frame),h.Frames,
                 h.FrameMs,h.DtMs,h.TickMs,h.OnlineMs,h.PumpMs,h.PlayersMs,h.HudMs,
-                h.EngineGameMs,h.RenderMs,h.RhiMs,h.SwapMs,int(h.Foreground),h.SectorX,h.SectorY);
+                h.EngineGameMs,h.RenderMs,h.RhiMs,h.SwapMs,int(h.Foreground),h.SectorX,h.SectorY,*gpuTime(h.GpuMs));
         }
     };
     if (Synchronous) writeReport();
@@ -1637,7 +1649,7 @@ void AMapwarController::ObserveFrameStart(double Now) {
         const float frameMs=float((Now-t.PreviousStartAt)*1000.);
         if (frameMs>0) {
             auto& w=t.Window;
-            if (w.Frames && (w.Round!=t.PreviousRound || w.Host!=t.PreviousHost ||
+            if (w.Frames && (w.Round!=t.PreviousRound || w.Role!=t.PreviousRole ||
                              w.Mode!=t.PreviousMode || w.Map!=t.PreviousMap)) {
                 FlushFrameTelemetry(Now);
                 t.SessionStartAt=0;
@@ -1649,7 +1661,7 @@ void AMapwarController::ObserveFrameStart(double Now) {
             if (!w.Frames) {
                 w.StartedAt=t.PreviousStartAt;
                 w.Round=t.PreviousRound;
-                w.Host=t.PreviousHost;
+                w.Role=t.PreviousRole;
                 w.Mode=t.PreviousMode;
                 w.Map=t.PreviousMap;
             }
@@ -1667,6 +1679,12 @@ void AMapwarController::ObserveFrameStart(double Now) {
             const float renderMs=FPlatformTime::ToMilliseconds(GRenderThreadTime);
             const float rhiMs=FPlatformTime::ToMilliseconds(GRHIThreadTime);
             const float swapMs=FPlatformTime::ToMilliseconds(GSwapBufferTime);
+            // Latest completed GPU timing, as used by UE's stat unit. No query or render-thread wait.
+            const float gpuMs=FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
+            if (gpuMs>0) {
+                w.SumGpuMs+=gpuMs;
+                ++w.GpuSamples;
+            }
             w.MaxEngineGameMs=FMath::Max(w.MaxEngineGameMs,engineGameMs);
             w.MaxRenderMs=FMath::Max(w.MaxRenderMs,renderMs);
             w.MaxRhiMs=FMath::Max(w.MaxRhiMs,rhiMs);
@@ -1699,6 +1717,7 @@ void AMapwarController::ObserveFrameStart(double Now) {
                     hitch.RenderMs=renderMs;
                     hitch.RhiMs=rhiMs;
                     hitch.SwapMs=swapMs;
+                    hitch.GpuMs=gpuMs;
                     hitch.Foreground=t.PreviousForeground && foreground;
                     hitch.SectorX=t.PreviousSectorX;
                     hitch.SectorY=t.PreviousSectorY;
@@ -1729,12 +1748,13 @@ void AMapwarController::PlayerTick(float Dt) {
             t.LastOnlineMs=onlineMs;
             t.LastPumpMs=roomPumpMs;
             t.LastPlayersMs=playersMs;
-            t.PreviousActive=Room.Stage==ERoomStage::Playing && Game.screen==district::Screen::Play;
-            t.PreviousRound=Room.Generation();
-            t.PreviousHost=Room.Master;
+            const bool online=Room.Stage==ERoomStage::Playing;
+            t.PreviousActive=(online || Room.Stage==ERoomStage::Offline) && Game.screen==district::Screen::Play;
+            t.PreviousRound=online ? Room.Generation() : 0;
+            t.PreviousRole=!online ? EFrameRole::Solo : Room.Master ? EFrameRole::Host : EFrameRole::Guest;
             t.PreviousMode=int(Game.mode);
             t.PreviousMap=int(Game.mapKind);
-            t.PreviousPlayers=Room.Seats.Num();
+            t.PreviousPlayers=online ? Room.Seats.Num() : 1;
             t.PreviousForeground=FApp::HasFocus();
             t.PreviousSectorX=FMath::FloorToInt(Game.player.x/20.f);
             t.PreviousSectorY=FMath::FloorToInt(Game.player.y/20.f);

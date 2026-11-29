@@ -335,6 +335,23 @@ bool FMapwarGameplayMotionTest::RunTest(const FString&) {
             TestTrue(TEXT("Generated forearms follow the aim while rigid view grips stay on the toy"),
                 moved && pinned && index==before.Num());
         }
+        if (rig==0) {
+            auto* attachment=CastChecked<UProceduralMeshComponent>(actor->GetDefaultSubobjectByName(TEXT("ToyAttachment")));
+            auto* rotor=CastChecked<UProceduralMeshComponent>(actor->GetDefaultSubobjectByName(TEXT("ToyRotor")));
+            state={};
+            state.armed=false;
+            state.weapon=district::Weapon::Gatling;
+            actor->PoseAt(feet,0,0,false,1.f/60,&state,false);
+            const auto* barrel=rotor->GetProcMeshSection(0);
+            TestTrue(TEXT("Switching to the gatling while unarmed hides both the weapon and its loaded rotor"),
+                barrel && !barrel->ProcVertexBuffer.IsEmpty() && !attachment->GetVisibleFlag() && !rotor->GetVisibleFlag());
+            state.armed=true;
+            actor->PoseAt(feet,0,0,false,1.f/60,&state,false);
+            TestTrue(TEXT("Drawing the weapon reveals both components"),attachment->GetVisibleFlag() && rotor->GetVisibleFlag());
+            pc->GetWorld()->SendAllEndOfFrameUpdates();
+            actor->PoseAt(feet,0,0,false,1.f/60,&state,false);
+            TestFalse(TEXT("A pose with unchanged visibility keeps the rotor render state"),rotor->IsRenderStateDirty());
+        }
         view->Destroy();
         actor->Destroy();
     }

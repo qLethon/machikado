@@ -282,10 +282,12 @@ class AMapwarController : public APlayerController {
     FVector SmoothedFeet = FVector::ZeroVector;
     FVector RoomCorrection = FVector::ZeroVector;
     float LastEast = 0, LastNorth = 0;
+    enum class EFrameRole : uint8 { Solo, Host, Guest };
     struct FFrameHitch {
         double AtSeconds = 0, PeakSeconds = 0, EndSeconds = 0;
         float FrameMs = 0, DtMs = 0, TickMs = 0, OnlineMs = 0, PumpMs = 0, PlayersMs = 0, HudMs = 0;
         float EngineGameMs = 0, RenderMs = 0, RhiMs = 0, SwapMs = 0;
+        float GpuMs = 0;
         uint64 Frame = 0;
         int32 SectorX = 0, SectorY = 0, Frames = 0;
         bool Foreground = true;
@@ -293,10 +295,12 @@ class AMapwarController : public APlayerController {
     struct FFrameWindow {
         double StartedAt = 0;
         int32 Round = 0, Mode = 0, Map = 0, PlayersMax = 0;
-        bool Host = false;
+        EFrameRole Role = EFrameRole::Solo;
         uint32 Frames = 0, Over33 = 0, Over50 = 0, Over100 = 0, BackgroundFrames = 0;
         uint32 TotalHitchBursts = 0, DroppedHitchDetails = 0;
         double SumFrameMs = 0;
+        double SumGpuMs = 0;
+        uint32 GpuSamples = 0;
         float MaxFrameMs = 0, MaxDtMs = 0, MaxTickMs = 0, MaxOnlineMs = 0, MaxPumpMs = 0, MaxPlayersMs = 0, MaxHudMs = 0;
         float MaxEngineGameMs = 0, MaxRenderMs = 0, MaxRhiMs = 0, MaxSwapMs = 0;
         std::array<uint32,257> Histogram{}; // One millisecond buckets; the last holds 256 ms and above.
@@ -310,7 +314,8 @@ class AMapwarController : public APlayerController {
         uint64 PreviousFrame = 0;
         int32 PreviousRound = 0, PreviousMode = 0, PreviousMap = 0, PreviousPlayers = 0;
         int32 PreviousSectorX = 0, PreviousSectorY = 0;
-        bool PreviousActive = false, PreviousHost = false, PreviousForeground = true;
+        EFrameRole PreviousRole = EFrameRole::Solo;
+        bool PreviousActive = false, PreviousForeground = true;
         float LastDtMs = 0, LastTickMs = 0, LastOnlineMs = 0, LastPumpMs = 0, LastPlayersMs = 0, LastHudMs = 0;
         FFrameWindow Window;
     } FrameTelemetry;
