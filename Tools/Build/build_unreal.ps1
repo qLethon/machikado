@@ -137,6 +137,11 @@ if ($ArchiveName) {
     if ($ArchiveName -eq 'Dev') { $cookOptions += '-cookincremental' }
     & $uat @common -build -cook @cookOptions -map=/Engine/Maps/Entry -stage -package -prereqs
     if ($LASTEXITCODE) { throw "Windows packaging failed ($LASTEXITCODE)." }
+    # User*.ini files are private editor overrides. The packaging key denylist
+    # also strips this value from the merged configuration the client receives.
+    $privateConfig = Get-ChildItem -LiteralPath (Join-Path $root 'Config') -Filter 'Default*.ini' -Recurse -File |
+        Select-String -Pattern '^\s*SecurityToken\s*=\s*[^\s;]+' -List
+    if ($privateConfig) { throw 'An editor-generated security token is present in the project configuration. Stopping before archive.' }
     $candidate = Join-Path $stage 'Windows'
     & (Join-Path $root 'Tools/Test/test_game.ps1') -WindowsFolder $candidate -District $District -RoomTest:$RoomTest -GameArgs "-MapwarExpectedVersion=$gameVersion"
     # Archive the tested stage without running the compiler, cooker or staging again.
@@ -160,6 +165,11 @@ if ($ArchiveName) {
     if (!(Test-Path -LiteralPath $windows -PathType Container)) { throw "Missing Windows package in $archive." }
     Copy-Item -LiteralPath (Join-Path $root 'ThirdParty') -Destination $windows -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $windows -Force
+    foreach ($relative in 'Docs/Playing.md','Docs/Development.md','Docs/images/toycast-factory.png') {
+        $targetFile = Join-Path $windows $relative
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($targetFile)) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $root $relative) -Destination $targetFile -Force
+    }
     if ($ArchivedWindows) {
         $relativeArchive = $archive.Substring($archiveRoot.Length).TrimStart('\','/')
         $publishedRoot = Join-Path $root "Build/$ArchiveName"

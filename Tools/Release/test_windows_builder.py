@@ -58,6 +58,26 @@ class WindowsReleaseTests(unittest.TestCase):
             w.process(Path("."), Path("."), True)
             build.assert_not_called()
 
+    def test_editor_writing_tracked_config_stops_before_packaging(self):
+        commands = []
+
+        def run(command, **kwargs):
+            commands.append(command)
+
+        def output(*args):
+            if "status" in args:
+                return " M Config/DefaultEngine.ini" if any("-Check" in c for c in commands) else ""
+            return SHA
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(w, "run", side_effect=run), \
+                patch.object(w, "output", side_effect=output):
+            state = Path(temp)
+            with self.assertRaisesRegex(ValueError, "uncommitted"):
+                w.tested_archive(state / "checkout", state, state, SHA)
+            self.assertTrue(any("-Check" in c for c in commands))
+            self.assertFalse(any("-Package" in c for c in commands))
+            self.assertFalse((state / "last-tested.json").exists())
+
     def exercise_upload(self, mismatch=False, force_pushed=False, already_newer=False):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -78,7 +98,7 @@ class WindowsReleaseTests(unittest.TestCase):
                     release["assets"].append({"name": file.name, "size": file.stat().st_size,
                                               "state": "uploaded", "digest": "sha256:" + ("bad" if mismatch else checksum)})
 
-            with patch.object(w, "api", side_effect=api), patch.object(w, "assert_tag"), \
+            with patch.object(w, "api", side_effect=api), patch.object(w, "assert_tag"), patch.object(w, "require_clean"), \
                     patch.object(w, "refresh_main"), patch.object(w, "run", side_effect=command), \
                     patch.object(w, "output", return_value=OTHER if force_pushed else SHA):
                 if mismatch or force_pushed:

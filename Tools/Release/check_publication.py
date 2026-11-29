@@ -8,6 +8,7 @@ import zipfile
 
 
 SECRETS = (
+    re.compile(rb"(?im)^\s*SecurityToken\s*=\s*[0-9a-f]{32}\s*$"),
     re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[\r\n]+[A-Za-z0-9+/=]{32,}"),
     re.compile(rb"\bgh[pousr]_[A-Za-z0-9]{36,255}\b|\bgithub_pat_[A-Za-z0-9_]{64,255}\b"),
     re.compile(rb"\bxox[bpa]-[A-Za-z0-9-]{32,255}\b"),
