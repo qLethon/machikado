@@ -1,0 +1,43 @@
+{
+  "id": "enemy",
+  "cue": "Enemy",
+  "text": "あそこにいます！",
+  "spoken": "あそこにいます！",
+  "prompt": "[同じ話者の声質を保つ。自然な会話の声量で、素直に丁寧に話す。見つけた相手の位置を仲間へ知らせる。] [声を張って]あそこにいます！",
+  "seed": 2922,
+  "fingerprint": "e5ecced522fd2bacd3d6c5dbafa88c9457ab55a52df2f387f142301f3e05041c",
+  "reference_sha256": "4bc3a6edb1980c5c5231af06d360b35cf9a002f8f5e7c16543531840b7a1c28b",
+  "model_sha256": "98edad9311a64ea07524f54f24d6d6db77055a3fe7233f24d3bd4351626d9338",
+  "stop": "complete",
+  "raw_seconds": 1.3931972789115645,
+  "elapsed_seconds": 6.57888919999823,
+  "asr": "あそこにいます。",
+  "trim_start_seconds": 0.16947845804988662,
+  "trim_end_seconds": 1.3931972789115645,
+  "gain_db": 2.981379871040531,
+  "sample_rate": 48000,
+  "seconds": 1.2237291666666668,
+  "loudness_lufs": -20.999999999999996,
+  "raw_sha256": "c3dcf50f64b998ab49ddbfbaac356b5941f45c4821cd85aa52f9bf21301bc9a0",
+  "master_sha256": "8e557147ac9a8b3c03476ce6ab83b274c1d4267758caf842e29335a523b3c426",
+  "attempts": [
+    {
+      "id": "enemy",
+      "cue": "Enemy",
+      "text": "あそこにいます！",
+      "spoken": "あそこにいます！",
+      "prompt": "[同じ話者の声質を保つ。自然な会話の声量で、素直に丁寧に話す。見つけた相手の位置を仲間へ知らせる。] [声を張って]あそこにいます！",
+      "seed": 2921,
+      "fingerprint": "e5ecced522fd2bacd3d6c5dbafa88c9457ab55a52df2f387f142301f3e05041c",
+      "reference_sha256": "4bc3a6edb1980c5c5231af06d360b35cf9a002f8f5e7c16543531840b7a1c28b",
+      "model_sha256": "98edad9311a64ea07524f54f24d6d6db77055a3fe7233f24d3bd4351626d9338",
+      "stop": "complete",
+      "raw_seconds": 0.8823582766439909,
+      "elapsed_seconds": 4.451929199974984,
+      "asr": "あそこに",
+      "rejected": "required words absent from automatic transcript"
+    }
+  ],
+  "reference_reused": false,
+  "status": "accepted"
+}

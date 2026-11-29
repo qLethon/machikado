@@ -1,0 +1,133 @@
+{
+  "game": "MicroVolts: Recharged, Steam",
+  "client_revision": "23873.4574",
+  "steam_build": 26558591,
+  "unpacked_client_sha256": "bdc993f3f9b785f7aa2c4f8968e5144829518fe8863578c388c781d927b8318b",
+  "scope": "Static observations for a confirmed PvP hit, using the initial Steam MicroGun. Original Japanese Toy Wars server/build equivalence is unverified.",
+  "source_table": {
+    "relative_file": "Saved/Tests/MicroVolts-23873.4574/recovered/initial-weapons.json",
+    "item_id": 4800138,
+    "weapon_id": 4850000,
+    "parameters": {
+      "wi_weapon_type": 4,
+      "wi_weapon_prop": 0,
+      "wi_auto_aim": 0,
+      "wi_dam_head": 250,
+      "wi_dam_upper": 250,
+      "wi_dam_under": 250,
+      "wi_rand_dam": 20,
+      "wi_hit_rate": 1000,
+      "wi_miss_dam_rate": 0,
+      "wi_range": 6000,
+      "wi_fire_bullet_count": 4
+    }
+  },
+  "addresses": "Image virtual addresses in the unpacked 32-bit executable, image base 0x00400000.",
+  "gameplay_call_chain": [
+    {
+      "callee": "0x00BA20A0",
+      "evidence": "Match host handles each gatling hit; slot 14. The three values at 0x00BA24D9, 0x00BA24EC, 0x00BA24FF reconstruct the shot origin."
+    },
+    {
+      "callee": "0x00DB1380",
+      "evidence": "Called at 0x00BA277E. Invokes the attacker's behavior with weapon type 4."
+    },
+    {
+      "callee": "0x00AD4D30",
+      "evidence": "CExBehavior virtual slot 0x10 selects the overall damage recipient calculation. CExBehavior construction is 0x00AEBEB0."
+    },
+    {
+      "callee": "0x009B1590",
+      "evidence": "CGamePlayer virtual slot 0x48 determines damage. Tutorial-unit counterpart 0x009B6B70 independently expresses the same distance term."
+    }
+  ],
+  "position": {
+    "from": "Shot/ray origin coordinates from CChainGun, converted for the host calculation. The three origin components supplied to the shot geometry appear at 0x00C32BDC, 0x00C32BFB, 0x00C32C1A. Conversion 0x00D950E0 stores binary16 mantissa bits by truncation for positive normal finite magnitudes; decoding uses 0x00D950C0.",
+    "to": "Current defender transform's position. CGamePlayer::damage uses the player being hit, 0x009B1690..0x009B169C then 0x009B1BA0..0x009B1C28. Getter 0x00E945A0 returns the translation vector. The actual impact point is not an operand of the falloff.",
+    "squared_distance": "Sum of squared differences of all three components at 0x009B1C2B..0x009B1C41. Each component difference is stored as float32 before the sum."
+  },
+  "damage_order": [
+    {
+      "step": "body",
+      "instructions": "0x009B15EB..0x009B1683",
+      "rule": "Hit part 2 uses WI_DAM_HEAD, part 5 uses WI_DAM_UNDER, otherwise WI_DAM_UPPER."
+    },
+    {
+      "step": "accuracy",
+      "instructions": "0x009B1809..0x009B1933",
+      "rule": "For weapon type 4, WI_HIT_RATE plus attacker weapon-specific accuracy must exceed trunc(rand * 1000 / 32768). Otherwise a positive WI_MISS_DAM_RATE scales body damage by 1 - WI_MISS_DAM_RATE/1000. A zero/negative WI_MISS_DAM_RATE returns 0 immediately. Unmodified initial MicroGun has WI_HIT_RATE=1000 and always passes."
+    },
+    {
+      "step": "variance",
+      "instructions": "0x009B19EB..0x009B1B22",
+      "rule": "For WI_RAND_DAM > 0, draw sign and magnitude independently. sign draw trunc(rand1*2/32768) selects + when 0 and - when 1. k=trunc(rand2*WI_RAND_DAM/32768), rand samples from 0..32767. Multiply selected body damage by 1 +/- k/1000. Initial MicroGun k=0..19."
+    },
+    {
+      "step": "equipment",
+      "instructions": "0x009B169F..0x009B171A, 0x009B1938..0x009B19EB, 0x009B1B25..0x009B1B35",
+      "rule": "For weapon type 4 the additive rate starts with the attacker's per-weapon rate minus a defender-wide rate. Subtract a second defender-wide rate, an additional defender rate for part 2, and defender type-specific resistance, then add attacker type-specific damage. Multiply post-variance damage by 1 + summed_rate/1000. Exact user-facing names for these runtime equipment modifiers have not been verified."
+    },
+    {
+      "step": "range",
+      "instructions": "0x009B1B43..0x009B1B9A; 0x009B1C44..0x009B1CC5",
+      "rule": "When WI_WEAPON_TYPE != 0 and WI_RANGE > 0 and WI_AUTO_AIM != 1, replace D with max(60.0, D - D*d_squared/(WI_RANGE*WI_RANGE)). The double-precision floor 60.0 is stored at 0x01163778. Outside this branch the function applies no minimum of 60."
+    },
+    {
+      "step": "integer",
+      "instructions": "0x009B1CC8..0x009B1CE7; 0x01010760..0x0101077B",
+      "rule": "Truncate toward zero (CVTTSD2SI on the SSE path). Return the positive result or zero. The earlier temporary integer at 0x009B1B3B does not replace the full-precision operand of falloff."
+    }
+  ],
+  "unmodified_microgun_per_confirmed_hit": "trunc(max(60, 250*(1 +/- k/1000)*(1 - d_squared/6000^2))), k=0..19",
+  "sample_units": "Distance in the original coordinate system, examples at an exactly representable shot origin with no equipment/defender modifiers. Min/max and k=0 are computed directly from the expression, independent of pellet hit count.",
+  "samples": [
+    {
+      "distance": 0,
+      "min": 245,
+      "k_zero": 250,
+      "max": 254
+    },
+    {
+      "distance": 1500,
+      "min": 229,
+      "k_zero": 234,
+      "max": 238
+    },
+    {
+      "distance": 3000,
+      "min": 183,
+      "k_zero": 187,
+      "max": 191
+    },
+    {
+      "distance": 4500,
+      "min": 107,
+      "k_zero": 109,
+      "max": 111
+    },
+    {
+      "distance": 5000,
+      "min": 74,
+      "k_zero": 76,
+      "max": 77
+    },
+    {
+      "distance": 5500,
+      "min": 60,
+      "k_zero": 60,
+      "max": 60
+    },
+    {
+      "distance": 6000,
+      "min": 60,
+      "k_zero": 60,
+      "max": 60
+    },
+    {
+      "distance": 7500,
+      "min": 60,
+      "k_zero": 60,
+      "max": 60
+    }
+  ]
+}

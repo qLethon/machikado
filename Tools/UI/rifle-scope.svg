@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1440" viewBox="-720 -720 1440 1440">
+  <defs>
+    <radialGradient id="housing" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="720">
+      <stop offset="0" stop-color="#15111e" stop-opacity="0"/>
+      <stop offset=".555" stop-color="#15111e" stop-opacity="0"/>
+      <stop offset=".635" stop-color="#100f1a" stop-opacity=".09"/>
+      <stop offset=".665" stop-color="#100e17" stop-opacity=".28"/>
+      <stop offset=".681" stop-color="#101019" stop-opacity=".72"/>
+      <stop offset=".692" stop-color="#080b13"/>
+      <stop offset=".722" stop-color="#101422"/>
+      <stop offset=".775" stop-color="#0b0d18"/>
+      <stop offset=".9" stop-color="#03040a"/>
+      <stop offset="1" stop-color="#000"/>
+    </radialGradient>
+    <linearGradient id="reflection" x1="0" y1="1" x2=".9" y2="0">
+      <stop offset="0" stop-color="#7785b1" stop-opacity=".72"/>
+      <stop offset=".13" stop-color="#455478" stop-opacity=".38"/>
+      <stop offset=".32" stop-color="#10121c" stop-opacity="0"/>
+      <stop offset="1" stop-color="#10121c" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="2.7"/></filter>
+    <linearGradient id="wire" x1="0" x2="1">
+      <stop offset="0" stop-color="#a12636" stop-opacity=".68"/>
+      <stop offset=".83" stop-color="#ab293a" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#b32030" stop-opacity="0"/>
+    </linearGradient>
+    <path id="axis" d="M288 -1.5h211v3H288z" fill="url(#wire)"/>
+  </defs>
+  <rect x="-720" y="-720" width="1440" height="1440" fill="url(#housing)"/>
+  <circle r="494" fill="none" stroke="url(#reflection)" stroke-width="7" filter="url(#soft)"/>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#axis"/><use xlink:href="#axis" transform="rotate(90)"/>
+    <use xlink:href="#axis" transform="rotate(180)"/><use xlink:href="#axis" transform="rotate(270)"/>
+  </g>
+</svg>

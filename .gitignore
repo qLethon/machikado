@@ -1,0 +1,27 @@
+/Binaries/
+/Build/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Config/UserEngine.ini
+/Online/target/
+/.vs/
+/.ruff_cache/
+*.pdb
+*.sln
+*.slnx
+__pycache__/
+/Content/District/**/district.prep
+/Content/District/build-version.txt
+*.reapeaks
+*.rpp-bak
+*.blend[0-9]*
+
+# Local capture originals, floor plans and intermediate furnishings.
+# The distributable maps live in Content/District.
+/Tools/Art/ScanRoom/
+/Tools/Art/Primavera/
+.env
+.env.local
+*.pfx
+*.p12

@@ -1,0 +1,15 @@
+# The district and worker cache keys use the exact bytes of these scripts.
+Tools/*.py -text
+
+*.uasset binary
+*.umap binary
+*.glb binary
+*.blend binary
+*.mesh binary
+*.nav binary
+*.wav binary
+*.ttf binary
+*.png binary
+*.jpg binary
+*.exe binary
+*.zip binary

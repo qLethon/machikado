@@ -1,0 +1,317 @@
+{
+  "product": "MICROVOLTS: Recharged",
+  "revision": "23873.4574",
+  "steam_build": "26558591",
+  "scope": "Read-only static game-code and archived CDB analysis, non-special modes, normal unupgraded equipment and player victims.",
+  "pe": {
+    "filename": "unpacked_Microvolts.exe",
+    "image_base": "0x400000",
+    "sha256": "bdc993f3f9b785f7aa2c4f8968e5144829518fe8863578c388c781d927b8318b"
+  },
+  "data_sha256": {
+    "weaponinfo.cdb": "92bfb730d2c4ab1a49902e3a312ed556470ab6cfdd23b1362cdb78c4824685e3",
+    "itemweaponsinfo.cdb": "32201650745e4a036ac1ba8abfb6ee8c30a9ff98f083fca66272a147970ba0c8",
+    "baseunitinfo.cdb": "7851ef514955258fa716fef48d2668631f75031a8541c811f7ccee2eb9834f3a"
+  },
+  "weapon_rows": [
+    {
+      "item_id": 4800139,
+      "name": "Sting Ray",
+      "item_record_offset": 7430101,
+      "ii_weaponinfo": 4860000,
+      "weapon_record_offset": 1008590,
+      "field_values": {
+        "wi_id": 4860000,
+        "wi_weapon_type": 5,
+        "wi_projectile_prop": 0,
+        "wi_dam_head": 1440,
+        "wi_dam_upper": 960,
+        "wi_dam_under": 960,
+        "wi_rand_dam": 0,
+        "wi_bullet_speed": 3400,
+        "wi_bullet_max_speed": 3400,
+        "wi_bullet_accel": 0,
+        "wi_range": 360,
+        "wi_bomb_range": 350,
+        "wi_bomb_time": 0,
+        "wi_bomb_type": 4,
+        "wi_detonate_type": 0
+      },
+      "zero_modifier_ordinary_player_samples": [
+        {
+          "distance_cm": 0,
+          "splash_raw": 960,
+          "hp_loss_from_single_hit": 960
+        },
+        {
+          "distance_cm": 100,
+          "splash_raw": 885,
+          "hp_loss_from_single_hit": 885
+        },
+        {
+          "distance_cm": 200,
+          "splash_raw": 663,
+          "hp_loss_from_single_hit": 663
+        },
+        {
+          "distance_cm": 300,
+          "splash_raw": 293,
+          "hp_loss_from_single_hit": 293
+        },
+        {
+          "distance_cm": 349,
+          "splash_raw": 57,
+          "hp_loss_from_single_hit": 57
+        },
+        {
+          "distance_cm": 350,
+          "splash_raw": 0,
+          "hp_loss_from_single_hit": 0
+        },
+        {
+          "distance_cm": 450,
+          "splash_raw": 0,
+          "hp_loss_from_single_hit": 0
+        },
+        {
+          "distance_cm": 500,
+          "splash_raw": 0,
+          "hp_loss_from_single_hit": 0
+        },
+        {
+          "distance_cm": 510,
+          "splash_raw": 0,
+          "hp_loss_from_single_hit": 0
+        },
+        {
+          "distance_cm": 550,
+          "splash_raw": 0,
+          "hp_loss_from_single_hit": 0
+        }
+      ]
+    },
+    {
+      "item_id": 4800140,
+      "name": "Hot Dog",
+      "item_record_offset": 7430948,
+      "ii_weaponinfo": 4870000,
+      "weapon_record_offset": 1012226,
+      "field_values": {
+        "wi_id": 4870000,
+        "wi_weapon_type": 6,
+        "wi_projectile_prop": 0,
+        "wi_dam_head": 1300,
+        "wi_dam_upper": 800,
+        "wi_dam_under": 800,
+        "wi_rand_dam": 0,
+        "wi_bullet_speed": 3000,
+        "wi_bullet_max_speed": 3000,
+        "wi_bullet_accel": 0,
+        "wi_range": 500,
+        "wi_bomb_range": 550,
+        "wi_bomb_time": 100,
+        "wi_bomb_type": 0,
+        "wi_detonate_type": 2
+      },
+      "zero_modifier_ordinary_player_samples": [
+        {
+          "distance_cm": 0,
+          "splash_raw": 800,
+          "hp_loss_from_single_hit": 800
+        },
+        {
+          "distance_cm": 100,
+          "splash_raw": 768,
+          "hp_loss_from_single_hit": 768
+        },
+        {
+          "distance_cm": 200,
+          "splash_raw": 672,
+          "hp_loss_from_single_hit": 672
+        },
+        {
+          "distance_cm": 300,
+          "splash_raw": 512,
+          "hp_loss_from_single_hit": 512
+        },
+        {
+          "distance_cm": 349,
+          "splash_raw": 410,
+          "hp_loss_from_single_hit": 410
+        },
+        {
+          "distance_cm": 350,
+          "splash_raw": 408,
+          "hp_loss_from_single_hit": 408
+        },
+        {
+          "distance_cm": 450,
+          "splash_raw": 152,
+          "hp_loss_from_single_hit": 152
+        },
+        {
+          "distance_cm": 500,
+          "splash_raw": 0,
+          "hp_loss_from_single_hit": 0
+        },
+        {
+          "distance_cm": 510,
+          "splash_raw": -32,
+          "hp_loss_from_single_hit": 0
+        },
+        {
+          "distance_cm": 550,
+          "splash_raw": 0,
+          "hp_loss_from_single_hit": 0
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "va": [
+        "0x00C815C7",
+        "0x00C78546",
+        "0x00C78558",
+        "0x00C8168C",
+        "0x00C816AD",
+        "0x00C816D7"
+      ],
+      "finding": "Rocket init calls ordinary projectile initializer, reads initial speed column 57, acceleration 59 and cap 58. Normalizes launch direction."
+    },
+    {
+      "va": [
+        "0x00C83096",
+        "0x00C830BE",
+        "0x00C830FA",
+        "0x00C83103",
+        "0x00C83129",
+        "0x00C83153"
+      ],
+      "finding": "Non-targeted rocket step: if acceleration>0, speed=min(speed+acceleration*dt, cap); position+=direction*speed*dt. No gravity term. For ordinary Sting Ray, P(t)=P0+3400 cm/s*t*d until impact, expiry or world removal."
+    },
+    {
+      "va": [
+        "0x00C77D20",
+        "0x00C1C470",
+        "0x00C1CB7F",
+        "0x00AD4BF0",
+        "0x00AD4CB6",
+        "0x00D93310"
+      ],
+      "finding": "Grenade and rocket use shared base explosion victim calculation; CExBehavior passes 12 arguments on to CBehavior. Ordinary non-NPC PvP mode scope."
+    },
+    {
+      "va": [
+        "0x00C1C762",
+        "0x00C1C793",
+        "0x00C1C799",
+        "0x00C1C7A4",
+        "0x00C1C7AA",
+        "0x00C1C7DB",
+        "0x00C1C7E1",
+        "0x00C1C7EC",
+        "0x00C1C909",
+        "0x00C1C934"
+      ],
+      "finding": "Caller computes splash from column 41 wi_dam_upper and direct from column 40 wi_dam_head. Both start as trunc(raw*projectile damage scalar+0.5); attacker-specific bonuses may be applied before call."
+    },
+    {
+      "va": [
+        "0x00C1C95C",
+        "0x00C784D3",
+        "0x00C1C987",
+        "0x00E945A0",
+        "0x00C1C9B2",
+        "0x00C1CA56",
+        "0x00C1CB2F"
+      ],
+      "finding": "Ordinary blast cutoff uses column 66 wi_bomb_range, separate from attenuation length column 62. Target is entity behavior position at +0x10. Radius adjustment is 0 for ordinary players; a special NPC branch supplies a different position and radius."
+    },
+    {
+      "va": [
+        "0x00C1C6E2",
+        "0x00C1CB1D",
+        "0x00D933BE",
+        "0x00D933CA",
+        "0x00D933DC"
+      ],
+      "finding": "Direct-victim flag comes from designated contact ID; direct return is the prepared head-column amount (or zero on a >=1000 guard stat). No headshot geometry or distance attenuation in this branch."
+    },
+    {
+      "va": [
+        "0x00D933F7",
+        "0x00D93402",
+        "0x00D93415",
+        "0x00D93421",
+        "0x00D9342B",
+        "0x00D934A6"
+      ],
+      "finding": "Splash base can be modified by attacker/target per-mille modifiers and wi_rand_dam. For otherwise unmodified initial items random amplitude=0."
+    },
+    {
+      "va": [
+        "0x00D934AA",
+        "0x00D934BE",
+        "0x00D934DC",
+        "0x00D93509",
+        "0x00D9350F",
+        "0x00D93516",
+        "0x00D9351A",
+        "0x00D93527",
+        "0x00D93529",
+        "0x00D9352B",
+        "0x01010775"
+      ],
+      "finding": "L=wi_range, R=wi_bomb_range, q=sum3((targetOrigin-explosionPoint)^2)-targetPartRadius^2 in cm units. If L<=0 or !(q<R^2), return 0. Otherwise return trunc(B-B*q/L^2), where B is splash base after applicable modifiers. No floor at zero in this raw arithmetic."
+    },
+    {
+      "va": [
+        "0x00C1CE68",
+        "0x00C1CE80",
+        "0x00AEC064",
+        "0x00AEC06B",
+        "0x00D93290",
+        "0x00D93294",
+        "0x00D9329C",
+        "0x00D932AB",
+        "0x00D932CD"
+      ],
+      "finding": "Ordinary client damage application adds raw damage to its damage accumulator, performs no HP write at accumulator<=0, and clamps HP loss to current HP above zero. Single hit with zero initial accumulator: max(0,raw)."
+    },
+    {
+      "va": [
+        "0x009AE705",
+        "0x009AE719",
+        "0x00BCFD7D",
+        "0x00BCFD91",
+        "0x00D9E417",
+        "0x00D9E42D",
+        "0x00D9E443",
+        "0x00D9E44E",
+        "0x00D9E340",
+        "0x00D9E34C"
+      ],
+      "finding": "Creation stores clock value on the projectile at +0x2c while assigning its owner, direction and position. Clock is elapsed counter times 1000 divided by counter frequency (ms), then integer-divided by 10 for centiseconds."
+    },
+    {
+      "va": [
+        "0x00C82AF0",
+        "0x00C80106",
+        "0x00C80119",
+        "0x00C80122",
+        "0x00C80134",
+        "0x00C80151",
+        "0x00C7FF90",
+        "0x00C912C0",
+        "0x00C80DE0"
+      ],
+      "finding": "Rocket Tick does not refresh creation timestamp. After updating a still-live projectile, manager unlists it when now>created+2000 centiseconds. Release disposes of visual models/effects without the +0x38 damage/explosion call. Nominal clear-space life 20 s and 680 m at 34 m/s, with clock quantization and update cadence affecting the last step. Terrain and actors can intercept earlier."
+    }
+  ],
+  "limits": [
+    "No Japanese client source in this measurement. Japanese starter values can be supplied independently.",
+    "The wi_range field supplies the explosion attenuation denominator. The separate 20-second manager lifetime yields 680 m of unobstructed flight at the Steam starter speed, up to the update cadence.",
+    "Cover/candidate collection, special NPC part volumes, active buffs, map bounds and server authoritative effects are distinct from the ordinary client formula."
+  ]
+}

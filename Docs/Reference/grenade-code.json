@@ -1,0 +1,266 @@
+{
+  "game": "MICROVOLTS: Recharged",
+  "client_revision": "23873.4574",
+  "steam_build": "26558591",
+  "item": {
+    "id": 4800140,
+    "name": "Hot Dog",
+    "item_row_byte_offset": 7430948,
+    "weapon_info_id": 4870000,
+    "weapon_row_byte_offset": 1012226,
+    "weapon_model": "Grenade/WPN_GRENADE_001_01.kfm"
+  },
+  "scope": "Static read-only client and data analysis. Values apply to the ordinary single-shot, unmodified Recharged starter Hot Dog. No footage, runtime measurement or Japanese ToyWars executable used.",
+  "image": {
+    "file": "unpacked_Microvolts.exe",
+    "sha256": "bdc993f3f9b785f7aa2c4f8968e5144829518fe8863578c388c781d927b8318b",
+    "image_base": "0x00400000",
+    "original_client_sha256": "0ee0e9dafb2c144f557ab045b909a9b5416e284e468f8039a491e023174d38ff",
+    "address_kind": "preferred PE virtual address in the offline analysis image; not file offsets"
+  },
+  "input_files": {
+    "baseunitinfo.cdb": {
+      "sha256": "7851ef514955258fa716fef48d2668631f75031a8541c811f7ccee2eb9834f3a",
+      "crc32": "56136f29"
+    },
+    "itemweaponsinfo.cdb": {
+      "sha256": "32201650745e4a036ac1ba8abfb6ee8c30a9ff98f083fca66272a147970ba0c8",
+      "crc32": "6b69d747"
+    },
+    "weaponinfo.cdb": {
+      "sha256": "92bfb730d2c4ab1a49902e3a312ed556470ab6cfdd23b1362cdb78c4824685e3",
+      "crc32": "32d5d9b5"
+    },
+    "physX_properties.cdb": {
+      "sha256": "187dd777d727170db692ccf1fd01f5bc883881724c2bb9d4dda8022c4616321a",
+      "crc32": "b178195b"
+    }
+  },
+  "unit_reference": {
+    "file": "data/config/camera.ini",
+    "line": 3,
+    "literal": "// 100 unit = 1m",
+    "units_per_metre": 100
+  },
+  "standard_weapon_fields": {
+    "wi_weapon_type": 6,
+    "wi_projectile_type": 0,
+    "wi_projectile_prop": 0,
+    "wi_bullet_speed": 3000,
+    "wi_bullet_max_speed": 3000,
+    "wi_bullet_accel": 0,
+    "wi_bullet_bounce_count": 0,
+    "wi_bullet_restitution": 0,
+    "wi_range": 500,
+    "wi_bomb_range": 550,
+    "wi_bomb_time": 100,
+    "wi_detonate_type": 2,
+    "wi_fire_bullet_count": 1
+  },
+  "aim": {
+    "formula": "u = normalize(d + (0,0,0.1))",
+    "d": "unit direction selected by the weapon after the aim/occlusion checks; may depend on camera, muzzle and obstacles",
+    "z_bias_stored": 0.10000000149011612,
+    "evidence": [
+      {
+        "va": "0x00C62C50",
+        "observation": "CWeapon::ProcessShootOcclusion chooses a direction for fields +0x204..+0x20C; game debug string identifies the procedure."
+      },
+      {
+        "va": "0x00C38CC1",
+        "observation": "CHGrenade normal shot takes source direction from weapon +0x204."
+      },
+      {
+        "va": "0x00C38CDB",
+        "observation": "Adds the double at 0x01109F98 only to Z."
+      },
+      {
+        "va": "0x0045D200",
+        "observation": "Vector normalization using length, reciprocal and three multiplies. Called at 0x00C38CE7."
+      },
+      {
+        "va": "0x00C38F66",
+        "observation": "The ordinary single-shot branch forwards the corrected direction to the creation operation at 0x00C38F8A."
+      }
+    ]
+  },
+  "launch": {
+    "world_units_per_second": 3000,
+    "metres_per_second": 30.0,
+    "evidence": [
+      {
+        "va": "0x011B6FAC",
+        "observation": "RTTI-linked CExAmmoGrenade vtable; virtual +0x20 resolves to 0x00C78310."
+      },
+      {
+        "va": "0x00C78310",
+        "observation": "Fetches numeric weapon field by index and applies optional player/item modifiers. With zero modifiers the base value is returned."
+      },
+      {
+        "va": "0x00C7B2A8",
+        "observation": "Uses weapon field 0x39 (index 57, wi_bullet_speed) and records result in projectile +0x3C at 0x00C7B2C3."
+      },
+      {
+        "va": "0x00C7B82E",
+        "observation": "For projectile_prop != 1 and detonate_type != 0 enters physical activation (ordinary Hot Dog is 0 and 2)."
+      },
+      {
+        "va": "0x00C7EE59",
+        "observation": "Reads speed and scales all three direction components at 0x00C7EE65, 0x00C7EE71, 0x00C7EE7D."
+      },
+      {
+        "va": "0x00C7EE86",
+        "observation": "Sets actor damping values to zero; passes position to actor at 0x00C7EEC1 and the scaled velocity at 0x00C7EED5."
+      }
+    ]
+  },
+  "scene_gravity": {
+    "default_world_units_per_second_squared": [
+      0,
+      0,
+      -2750.0
+    ],
+    "metres_per_second_squared": [
+      0,
+      0,
+      -27.5
+    ],
+    "developer_override": "LoadDevCfg has a guarded path reading [PhysX] Gravity from %s/config/%s/option_ddd.ini and negating it. This developer override file is absent from the installed data/config/STEAM directory.",
+    "evidence": [
+      {
+        "va": "0x01109F0C",
+        "observation": "Little-endian float 00 E0 2B C5, value -2750."
+      },
+      {
+        "va": "0x004076A4",
+        "observation": "Option default loads that float and writes member +0x2B58 at 0x004076AA."
+      },
+      {
+        "va": "0x01087233",
+        "observation": "Option singleton base 0x012F9218; the gravity member address is therefore 0x012FBD70."
+      },
+      {
+        "va": "0x0040CCE3",
+        "observation": "Checks launch settings before reading the optional developer file."
+      },
+      {
+        "va": "0x0040E322",
+        "observation": "Developer-only [PhysX] Gravity setting; scale -1.0 at 0x0040E348."
+      },
+      {
+        "va": "0x00869D67",
+        "observation": "Reads the singleton gravity field; scene gravity X,Y are set to zero and Z receives the field at 0x00869D89."
+      },
+      {
+        "va": "0x00869DD5",
+        "observation": "Passes the filled scene descriptor to the SDK scene creation virtual method."
+      }
+    ]
+  },
+  "contact_fuse": {
+    "ordinary_detonate_type": 2,
+    "cdb_timer": 100,
+    "conversion_double": 0.009999999776482582,
+    "threshold_float_seconds": 1.0,
+    "trigger": "first qualifying projectile/world PhysX start-contact notification; the type-2 timer does not advance during pre-contact free flight. First update meeting elapsed >= threshold is the timer event. Other target-hit paths are separate.",
+    "evidence": [
+      {
+        "va": "0x00C7B281",
+        "observation": "Reads weapon field 0x43 (index 67, wi_bomb_time); multiply by 0.009999999776482582 at 0x00C7B296; saves as float32 +0x104."
+      },
+      {
+        "va": "0x00C7B390",
+        "observation": "Resets accumulated fuse time +0x10C to zero."
+      },
+      {
+        "va": "0x00C79C37",
+        "observation": "Grenade object initialization resets +0xE0 contact counter to zero."
+      },
+      {
+        "va": "0x00868AD0",
+        "observation": "First virtual method of RTTI ContactReporter, vtable 0x011633FC. Handles qualifying shape pairs when event mask is 2."
+      },
+      {
+        "va": "0x00868E06",
+        "observation": "Contact increments the projectile +0xE0 counter; reverse shape order uses 0x00869092."
+      },
+      {
+        "va": "0x00C7D093",
+        "observation": "Type 2 checks +0xE0 > 0 then increments +0x10C by frame delta at 0x00C7D0B3."
+      },
+      {
+        "va": "0x00C7DC8E",
+        "observation": "Compares accumulated time and the configured fuse via 0x00C7DCA0, entering timer explosion branch when >=."
+      }
+    ]
+  },
+  "contact_material": {
+    "ordinary_runtime_material_index": 4,
+    "symbol": "MTL_GRENADE",
+    "source_values_float32": {
+      "restitution": 0.5,
+      "static_friction": 0.800000011920929,
+      "dynamic_friction": 1.600000023841858
+    },
+    "applied_restitution_scale": 0.5,
+    "scene_material": {
+      "restitution": 0.25,
+      "static_friction": 0.800000011920929,
+      "dynamic_friction": 1.600000023841858,
+      "friction_combine_mode": 0,
+      "restitution_combine_mode": 0,
+      "combine_mode_meaning": "AVERAGE"
+    },
+    "distinction": "0.25 is the grenade material parameter. The contact pair combines the grenade and surface materials, collision geometry and constraint solution determine actual rebound. The standalone NIF has restitution 0.4 and is overridden on activation.",
+    "evidence": [
+      {
+        "va": "0x00941B67",
+        "observation": "Matches Material_Grenade_Restitution before copying row pi_value to 0x012FBD98 at 0x00941BFD."
+      },
+      {
+        "va": "0x00941C0E",
+        "observation": "Matches Material_Grenade_Static_Friction; output 0x012FBD9C."
+      },
+      {
+        "va": "0x00941CB5",
+        "observation": "Matches Material_Grenade_Dynamic_Friction; output 0x012FBDA0."
+      },
+      {
+        "va": "0x0086C540",
+        "observation": "Clears material descriptor including combine mode fields."
+      },
+      {
+        "va": "0x0086A0D1",
+        "observation": "Loads restitution, multiplies by double 0.5 (0x0110A130) at 0x0086A0D7. Static and dynamic friction are assigned unscaled at 0x0086A0E3 and 0x0086A0EF."
+      },
+      {
+        "va": "0x0086A13A",
+        "observation": "Checks the material index against 4; the assertion string (eMtrlIdx == MTL_GRENADE) at 0x01162E24 is referenced at 0x0086A143."
+      },
+      {
+        "va": "0x00C7EB49",
+        "observation": "Default grenade with projectile_prop 0 explicitly invokes CDynamics::SetActorMaterial with index 4 before adding it to the physics scene."
+      },
+      {
+        "va": "0x00851860",
+        "observation": "CDynamics::SetActorMaterial rewrites the shape material index; type 5 convex shape path is supported."
+      }
+    ]
+  },
+  "flight_before_first_contact": {
+    "continuous_ballistic_equivalent_metres": "p(t) = p0 + 30*u*t + (0,0,-13.75*t*t)",
+    "conditions": "Seconds since launch; unmodified weapon, unobstructed space, default normal scene, free flight before first contact. This expression is the continuous-time equivalent of the launch velocity and scene gravity. PhysX advances in finite steps and the real collision uses a finite convex shape.",
+    "level_input_equal_endpoint_height": {
+      "aim_pitch_degrees": 0,
+      "corrected_launch_angle_degrees": 5.710593222031687,
+      "time_seconds_ideal": 0.21709902652154064,
+      "horizontal_distance_metres_ideal": 6.480648159463401
+    },
+    "maximum_equal_endpoint_height": {
+      "launch_angle_degrees": 45,
+      "input_angle_degrees_ideal": 40.9451927114805,
+      "horizontal_distance_metres_ideal": 32.72727272727273
+    },
+    "limits": "Equal-height examples are distances to the nominal plane of the muzzle, not floor impacts from a standing character or total post-bounce travel. Actual first contact and subsequent travel vary with release height, surface, geometry and physics timestep."
+  }
+}

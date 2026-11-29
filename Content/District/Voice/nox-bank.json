@@ -1,0 +1,272 @@
+{
+  "character": "nox",
+  "ai_generated": true,
+  "attribution": "Built with Fish Audio",
+  "lines": [
+    {
+      "id": "select",
+      "text": "あ、ノクスです。よろしくお願いします。",
+      "sha256": "adf981387480e373cf4467ec1661214470cc6b7e8b717f7ac08c77bd148bca7e"
+    },
+    {
+      "id": "ready",
+      "text": "準備できました！",
+      "sha256": "269c9e4d9142100f2c7029d3b4d538584970215c8cc5d24152239fa0279830e9"
+    },
+    {
+      "id": "start",
+      "text": "一緒に、頑張りましょう！",
+      "sha256": "3fb9945610f39a1c8d1e79abb2b034da2a20b76834d5113cc1a3ead35b541fe5"
+    },
+    {
+      "id": "reload_1",
+      "text": "リロードします！",
+      "sha256": "a1ba27104cf811fd85ade5619966804ba69c3e72e6a7f81c04dccb4e81f859b5"
+    },
+    {
+      "id": "reload_2",
+      "text": "少しだけ、待ってください！",
+      "sha256": "f2f961b93bde5e5cf251c3c8c2d5a2f6cc8ea9a35cad070a47fc0052c9451404"
+    },
+    {
+      "id": "reload_done",
+      "text": "お待たせしました！",
+      "sha256": "f324813deaf20db7153e574b22582cc17aeb89e612e9cd8caf8950c92b7422f5"
+    },
+    {
+      "id": "empty",
+      "text": "あっ、弾が……！",
+      "sha256": "76df0e1557b374e20f0594806b2e9ec77c626cbc80f2fbd7c57b746571aa4a4e"
+    },
+    {
+      "id": "overheat",
+      "text": "熱くなっちゃいました……！",
+      "sha256": "b8323ee7b0a0f4704c60e02e7983dbdc641f8ca5a4ffdcd0a29479e614cf6c8c"
+    },
+    {
+      "id": "cooled",
+      "text": "また撃てます！",
+      "sha256": "5af24ab68d79df7d82f2d89c7f4c0005ca116a1ee7dde544eb26c2e78e106665"
+    },
+    {
+      "id": "health",
+      "text": "助かりました！",
+      "sha256": "5a9fc5d1599e8864b680a92249a399cd94760e51c46b4405585044f14fdbdca2"
+    },
+    {
+      "id": "ammo",
+      "text": "弾、補充できました！",
+      "sha256": "e7e7535a3a877db5701393c238eb896931f7b93165fa2986874a0b55d072703a"
+    },
+    {
+      "id": "kill_1",
+      "text": "やりました！",
+      "sha256": "c0a5ee5d1d2cb851a6dd5aa41e0671f56898b11765c4e218675ab259e6b90ee2"
+    },
+    {
+      "id": "kill_2",
+      "text": "うまくいきました！",
+      "sha256": "d5dbc4a55c255767e0d61578d4eaaa5db7aaf48eda7492beebc9ba9b75018ba7"
+    },
+    {
+      "id": "kill_3",
+      "text": "よしっ、次も頑張ります！",
+      "sha256": "30a5c146c512efb86df71e3af52f4c8e55ead91e3d4f10e9063665f2aca4a0da"
+    },
+    {
+      "id": "streak",
+      "text": "なんだか、調子がいいです！",
+      "sha256": "017886c8cef3a44ee99c8339323382d51650322e30d869c9216aa21b11de5178"
+    },
+    {
+      "id": "low_health",
+      "text": "まだ、大丈夫です……！",
+      "sha256": "a0c901c18b336719ffe24b3e7530a68b9ad099d7f8d8d6cb5716754aca21ba4b"
+    },
+    {
+      "id": "respawn",
+      "text": "今度こそ、頑張ります！",
+      "sha256": "e45b755fe916ae86b204a63ee09340b89a0838a358f855e7218148dd1f095ecd"
+    },
+    {
+      "id": "win",
+      "text": "やりました！勝ちました！",
+      "sha256": "ebf84a821ada2f6202fbae3dff84b8a14e8b55fd5859efe09a1e8cfb32db70a4"
+    },
+    {
+      "id": "team_win",
+      "text": "みなさん、ありがとうございます！",
+      "sha256": "c3f51b1ffa4a6ce77360d6750a9abbb7fecd0c5a2446ab8b8a52c679016dcf90"
+    },
+    {
+      "id": "lose",
+      "text": "悔しいです……。次こそ、勝ちたいです。",
+      "sha256": "e9846314a52faa1c5ad23331319f13451022e633fbd69058ba72ba86a8eccdd9"
+    },
+    {
+      "id": "draw",
+      "text": "次は、決着をつけましょう！",
+      "sha256": "90fa0475514a32bfebb00a981ada9e2edd60ea34ecd92fb9211b7d105c9bd0c0"
+    },
+    {
+      "id": "battery_take",
+      "text": "電池、取れました！",
+      "sha256": "1b9b55116792c404a4c4268a62310529422ea8241a447cf051882506be7bf73f"
+    },
+    {
+      "id": "battery_carry",
+      "text": "持って帰りますね！",
+      "sha256": "b09858a124552fb8b9471ad0e672286364811cb5fbe901b33c3fdfc2cdc6955e"
+    },
+    {
+      "id": "battery_team_take",
+      "text": "そのまま、お願いします！",
+      "sha256": "da3950181e54da3b6c4d0aa3d8d6b81cf0fa98bd460105b63ee35db2fb66cb2f"
+    },
+    {
+      "id": "battery_stolen",
+      "text": "電池、取られちゃいました！",
+      "sha256": "af8ea4c668fb3d27ea621e63744c68f513a378064c92a73015fc465506dc27fb"
+    },
+    {
+      "id": "battery_drop",
+      "text": "電池が落ちています！",
+      "sha256": "2765b5e34b4e9a9858babfbdc180b987307aa9388f55dd50d8d153609ab62700"
+    },
+    {
+      "id": "battery_return",
+      "text": "電池が戻りました！",
+      "sha256": "212996502cf3087a6e48b9e2a654ddeef0fea55cd573888f103cabe5f9424108"
+    },
+    {
+      "id": "battery_score",
+      "text": "やりましたね！",
+      "sha256": "4184a6a86e3885afe157d0a2707a673973166fa163f2e56d3c95c8056df558be"
+    },
+    {
+      "id": "enemy_score",
+      "text": "得点されちゃいました……。",
+      "sha256": "1ab664ea60bc525869a7b207d78e2cbbbc394b9229c58b5e59af4c6906e21e70"
+    },
+    {
+      "id": "quiet",
+      "text": "しーっ。気づかれないように、行きましょう。",
+      "sha256": "70f41f0570f4c8dc83408782ebb7f97a3652409e1b60579303fb63426b79f6fe"
+    },
+    {
+      "id": "enemy",
+      "text": "あそこにいます！",
+      "sha256": "8e557147ac9a8b3c03476ce6ab83b274c1d4267758caf842e29335a523b3c426"
+    },
+    {
+      "id": "behind",
+      "text": "後ろ、気をつけてください！",
+      "sha256": "0f699161e08ad1241f63ca6207e4105911c8aea3c85cde4006bb8b145b4be723"
+    },
+    {
+      "id": "help",
+      "text": "援護をお願いします！",
+      "sha256": "32bc2069cfd63351a936d67dc0c721e915c30ba53890995efe358880e0c52d06"
+    },
+    {
+      "id": "follow",
+      "text": "こちらです！ついてきてください！",
+      "sha256": "b0c782d92e1e889cb2d68f6aa13e148fceda15cabdaa375e773d5dcb77779bb6"
+    },
+    {
+      "id": "retreat",
+      "text": "いったん、下がりましょう！",
+      "sha256": "b7fd3101d5f757c9406f924c4da0b7e12f56d5611608a5ffedf08bef04990117"
+    },
+    {
+      "id": "agree",
+      "text": "私に任せてください！",
+      "sha256": "3c545341f12685509f5fc63a4b47b474acbc3618ab0183e6ea8ea9d3eb734723"
+    },
+    {
+      "id": "thanks",
+      "text": "ありがとうございます！",
+      "sha256": "0f5e1da5dfcb09ac43fa40cc27baec392d2fdd34ae99bbfbfba4c6111faf3d51"
+    },
+    {
+      "id": "praise",
+      "text": "すごいです！",
+      "sha256": "13752debf69a40cec44372b72b39d04d52ae4fc8b7d03d32a8d9b4795ad2c4f8"
+    },
+    {
+      "id": "sorry",
+      "text": "ご、ごめんなさい！",
+      "sha256": "201e72100a6d5ec3a0258b66015dc8952cc05ef7d7b5fd97b7c9f0cf2b04cf2e"
+    },
+    {
+      "id": "attack_1",
+      "text": "えいっ！",
+      "sha256": "89e8df349c3bfaa576d3854cedbe8dcaf659deb78a116a9508128f75d63741dd"
+    },
+    {
+      "id": "attack_2",
+      "text": "やっ！",
+      "sha256": "ed146230ba9d9e677ec2e5aaf36a908642f8af290f00debd596f0bed68733412"
+    },
+    {
+      "id": "attack_3",
+      "text": "そこです！",
+      "sha256": "6a652816927e9f08934de949588737b8e834d81bee750ac31443d86ff8585d34"
+    },
+    {
+      "id": "jump_1",
+      "text": "よっ。",
+      "sha256": "f4e023da4be859214526d4d5c342e4d18efd283c5249a2cd21a06426b3f2cea9"
+    },
+    {
+      "id": "jump_2",
+      "text": "はっ。",
+      "sha256": "f9b559792e4f58d3cadf9a67594c68b68619d7b368f36c65cfa212b5d9a38333"
+    },
+    {
+      "id": "land",
+      "text": "っと。",
+      "sha256": "7dfa66133c7775e4a8359960378d756a38ea9cadf0cab87a36e4ca597ec33775"
+    },
+    {
+      "id": "hurt_1",
+      "text": "あっ！",
+      "sha256": "231ce7af1e7c6080dd62fd8e2d2994c4d1b157e9ad090885476540808bb0ded4"
+    },
+    {
+      "id": "hurt_2",
+      "text": "いたっ！",
+      "sha256": "f7ef8c32b4adc96e11a927eeb103dc68f58ff69f98fba2b8a04ccecdbe2c50a6"
+    },
+    {
+      "id": "hurt_heavy_1",
+      "text": "うっ……！",
+      "sha256": "43a2be780a8036f9e43ba8d19a02cbf920fc722f825c767eb54109d67c1db3e7"
+    },
+    {
+      "id": "hurt_heavy_2",
+      "text": "きゃっ！",
+      "sha256": "4301a50163502d71beb0f630b1afe14fd6f53334c929d7fe76c5344a065c69cb"
+    },
+    {
+      "id": "death_1",
+      "text": "ぁっ……！",
+      "sha256": "238be922eeb3fa7fdbbca62951567fd45952b0a9c071b46fbbc156aa68d4119f"
+    },
+    {
+      "id": "death_2",
+      "text": "うぅ……。",
+      "sha256": "740ca51590d8c3f452d4ea9d482023dd6c6f6719c6b86e74455539bf3e07e427"
+    },
+    {
+      "id": "shy_laugh",
+      "text": "えへへ……。",
+      "sha256": "cf6f6e10d9cfa970d0cef8c9ab75f941bb12f903a57bc697dc11b50de61cf552"
+    },
+    {
+      "id": "laugh",
+      "text": "ふふっ。",
+      "sha256": "84c151ad63c0f63866a13222eca0989696fca37585b1d3e7d351667365de6874"
+    }
+  ]
+}

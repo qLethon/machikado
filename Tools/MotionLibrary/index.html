@@ -1,0 +1,8 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mapwar モーション試写室</title><link rel="stylesheet" href="/style.css"><body>
+<header><div class="brand">MAPWAR</div><h1>モーション試写室</h1><label>キャラクター <select id="rig"><option value="Lumen">ルーメン</option><option value="Nox">ノクス</option><option value="Runner">ランナー</option></select></label></header>
+<main><aside><label for="filter">装備・場面</label><select id="filter"></select><label for="search">動作を検索</label><input id="search" type="search" placeholder="ジャンプ、着地、立ち構え…"><div id="count"></div><nav id="moves" aria-label="動作一覧"></nav></aside>
+<section><div class="heading"><div><small id="category"></small><h2 id="title"></h2></div><select id="stage" aria-label="ジャンプの再生区間"></select></div>
+<p class="situation" id="situation"></p><div class="viewport"><canvas aria-label="同期再生する2体の3Dキャラクター"></canvas><div class="tags"><b>Kimodo</b><b>HY-Motion 1.0</b></div></div>
+<div class="controls"><button id="play">一時停止</button><input id="seek" type="range" min="0" max="1000" step="1" aria-label="再生位置"><output id="clock"></output><select id="speed" aria-label="再生速度"><option value=".35">0.35×</option><option value=".65">0.65×</option><option value="1" selected>1×</option></select><button id="angle">横から見る</button></div>
+<div id="cards"></div><div class="out"><p id="status" role="status"></p><a href="/api/export" download="Mapwar-Selected-Motions.zip">採用セットを書き出す（ZIP）</a></div>
+</section></main><script src="/player.js" defer></script></body></html>

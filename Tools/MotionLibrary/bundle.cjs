@@ -1,0 +1,11 @@
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const output=process.argv[2] || path.join(os.homedir(),'Unreal Projects/MotionLab59/SourceAssets/GameMotionStudio');
+const roots=process.env.NODE_PATH ? process.env.NODE_PATH.split(path.delimiter) : [];
+const resolve=id=>require.resolve(id,{paths:[__dirname,...roots]});
+const esbuild=require(resolve('esbuild'));
+fs.mkdirSync(output,{recursive:true});
+for(const f of ['choices.py','studio_server.py','index.html','style.css'])fs.copyFileSync(path.join(__dirname,f),path.join(output,f));
+const license=fs.readFileSync(path.resolve(path.dirname(resolve('three')),'../LICENSE'),'utf8');
+const bundle=esbuild.buildSync({entryPoints:[path.join(__dirname,'studio.js')],bundle:true,minify:true,write:false,nodePaths:roots,target:'es2021',format:'iife'}).outputFiles[0].text;
+fs.writeFileSync(path.join(output,'player.js'),'/*!\n'+license+'\n*/\n'+bundle);
+fs.writeFileSync(path.join(output,'モーションを選ぶ.cmd'),'@echo off\r\nwhere pyw.exe >nul 2>&1\r\nif errorlevel 1 goto console\r\nstart "" pyw.exe -3 "%~dp0studio_server.py"\r\nexit /b\r\n:console\r\npy -3 "%~dp0studio_server.py"\r\n');

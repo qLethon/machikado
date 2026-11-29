@@ -1,0 +1,36 @@
+name: Request Windows release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release-request-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  request:
+    if: github.ref == 'refs/heads/main' && github.repository == 'qLethon/machikado'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Queue this main revision for the Windows build machine
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="windows-${GITHUB_SHA}"
+          existing=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\") | .id")
+          if [[ -z "$existing" ]]; then
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" \
+              -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+              -f name="街角トリガー Windows · ${GITHUB_SHA:0:8}" \
+              -f body="Windows 版は ZIP を展開し、Play-UE.cmd で起動できます。万博マップを含む本配布版は非営利利用に限ります。素材の出典と個別の利用条件は同梱の README.md と ThirdParty にあります。" \
+              -F draft=true --silent
+          fi
+          echo "Windows release request for \`$GITHUB_SHA\` recorded. The configured Windows machine builds this revision and publishes its ZIP and SHA-256 after verification." >> "$GITHUB_STEP_SUMMARY"

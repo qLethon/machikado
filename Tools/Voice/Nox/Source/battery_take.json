@@ -1,0 +1,42 @@
+{
+  "id": "battery_take",
+  "cue": "Take",
+  "text": "電池、取れました！",
+  "spoken": "電池、取れました！",
+  "prompt": "[同じ話者の声質を保つ。自然な会話の声量で、素直に丁寧に話す。敵の電池を取れたことを伝える。] [明るく]電池、取れました！",
+  "seed": 2769,
+  "fingerprint": "7d9dcc4656f5f1afbb837b9f573d32172cfe68d91033daf321586f028f42a52d",
+  "reference_sha256": "4bc3a6edb1980c5c5231af06d360b35cf9a002f8f5e7c16543531840b7a1c28b",
+  "model_sha256": "98edad9311a64ea07524f54f24d6d6db77055a3fe7233f24d3bd4351626d9338",
+  "stop": "complete",
+  "raw_seconds": 2.043356009070295,
+  "elapsed_seconds": 8.443478800123557,
+  "asr": "電池取れました。",
+  "trim_start_seconds": 0.1545124716553288,
+  "trim_end_seconds": 2.043356009070295,
+  "gain_db": 7.262074408094737,
+  "sample_rate": 48000,
+  "seconds": 1.8888541666666667,
+  "loudness_lufs": -20.999999999999996,
+  "raw_sha256": "7306d93f83bff7675818b0ee9d4d746b6f540fb62a741b989a55267d6bc0634c",
+  "master_sha256": "1b9b55116792c404a4c4268a62310529422ea8241a447cf051882506be7bf73f",
+  "attempts": [
+    {
+      "id": "battery_take",
+      "cue": "Take",
+      "text": "電池、取れました！",
+      "spoken": "電池、取れました！",
+      "prompt": "[同じ話者の声質を保つ。自然な会話の声量で、素直に丁寧に話す。敵の電池を取れたことを伝える。] [明るく]電池、取れました！",
+      "seed": 2768,
+      "fingerprint": "7d9dcc4656f5f1afbb837b9f573d32172cfe68d91033daf321586f028f42a52d",
+      "reference_sha256": "4bc3a6edb1980c5c5231af06d360b35cf9a002f8f5e7c16543531840b7a1c28b",
+      "model_sha256": "98edad9311a64ea07524f54f24d6d6db77055a3fe7233f24d3bd4351626d9338",
+      "stop": "complete",
+      "raw_seconds": 3.8080725623582765,
+      "elapsed_seconds": 14.572007600218058,
+      "rejected": "unexpected vocal duration: 3.614"
+    }
+  ],
+  "reference_reused": false,
+  "status": "accepted"
+}

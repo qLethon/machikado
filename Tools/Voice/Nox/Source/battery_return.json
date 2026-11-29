@@ -1,0 +1,43 @@
+{
+  "id": "battery_return",
+  "cue": "Return",
+  "text": "電池が戻りました！",
+  "spoken": "電池が戻りました！",
+  "prompt": "[同じ話者の声質を保つ。自然な会話の声量で、素直に丁寧に話す。自軍の電池が戻り、ほっとする。] [安堵して]電池が戻りました！",
+  "seed": 2854,
+  "fingerprint": "56b90ae2edc94d93601ff91b767d61a94efee8c4c7f82b515a4adbd718b449f1",
+  "reference_sha256": "4bc3a6edb1980c5c5231af06d360b35cf9a002f8f5e7c16543531840b7a1c28b",
+  "model_sha256": "98edad9311a64ea07524f54f24d6d6db77055a3fe7233f24d3bd4351626d9338",
+  "stop": "complete",
+  "raw_seconds": 1.811156462585034,
+  "elapsed_seconds": 7.664733599871397,
+  "asr": "電池が戻りました。",
+  "trim_start_seconds": 0.20938775510204083,
+  "trim_end_seconds": 1.811156462585034,
+  "gain_db": 5.574782105966701,
+  "sample_rate": 48000,
+  "seconds": 1.6017708333333334,
+  "loudness_lufs": -21.000000000000004,
+  "raw_sha256": "cc8996cea589d3d9f1934441f1d9716b2e19b1d4762f32d9a4c5468158edc6ef",
+  "master_sha256": "212996502cf3087a6e48b9e2a654ddeef0fea55cd573888f103cabe5f9424108",
+  "attempts": [
+    {
+      "id": "battery_return",
+      "cue": "Return",
+      "text": "電池が戻りました！",
+      "spoken": "電池が戻りました！",
+      "prompt": "[同じ話者の声質を保つ。自然な会話の声量で、素直に丁寧に話す。自軍の電池が戻り、ほっとする。] [安堵して]電池が戻りました！",
+      "seed": 2853,
+      "fingerprint": "56b90ae2edc94d93601ff91b767d61a94efee8c4c7f82b515a4adbd718b449f1",
+      "reference_sha256": "4bc3a6edb1980c5c5231af06d360b35cf9a002f8f5e7c16543531840b7a1c28b",
+      "model_sha256": "98edad9311a64ea07524f54f24d6d6db77055a3fe7233f24d3bd4351626d9338",
+      "stop": "complete",
+      "raw_seconds": 1.6718367346938776,
+      "elapsed_seconds": 7.2421095001045614,
+      "asr": "ベンチが戻りました。",
+      "rejected": "required words absent from automatic transcript"
+    }
+  ],
+  "reference_reused": false,
+  "status": "accepted"
+}

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="64" viewBox="0 0 1024 64" fill="white">
+  <title>Mapwar weapon slots, in equipment order</title>
+  <!-- Each 128 by 64 cell has a transparent gutter for filtering. -->
+  <g transform="rotate(-32 64 32)">
+    <path fill-rule="evenodd" d="M17 19h12l11 10v6L29 45H17z M23 26v12h4l8-6-8-6z"/>
+    <path d="M38 29h39v6H38z M73 20l14-4 19 3c3 13-2 22-14 29L73 40z"/>
+  </g>
+  <g transform="translate(128)">
+    <path fill-rule="evenodd" d="M10 23h24l5-4h45v4h24v-3h9v12H87l-3 6H65l-2 15-11-2 2-13h-9l-6 13-10-3 7-16H22l-9 7h-3z M46 35l-2 6h7l2-6z"/>
+    <path d="M43 14h11v5H43z M77 12h5v8h-5z"/>
+  </g>
+  <g transform="translate(256)">
+    <path d="M8 36l27-8 9-6h58v-3h5v3h14v7H54l-4 7-11 1-25 12-6-2z"/>
+    <path d="M55 31h45v5H55z M58 36h29v5H58z"/>
+    <path fill="none" stroke="white" stroke-width="3" d="M39 34q-1 14 12 1"/>
+  </g>
+  <g transform="translate(384)">
+    <path d="M7 34l24-5 10-6h31l5 3h32v-2h12v8H77l-5 3H51l-5 13-9-3 3-10-13 4-17 8-3-3z"/>
+    <path d="M44 12h9v3h12v-3h11v10H65v-3H53v3h-9z M54 19h6v6h-6z M53 36h10l-3 8h-9z"/>
+  </g>
+  <g transform="translate(512)">
+    <path fill-rule="evenodd" d="M10 23h9v-7h22l7 8h9v17H40l-5 10-10-4 3-8H13z M25 21v4h13l-4-4z"/>
+    <path d="M50 17h11v29H50z M64 20h42v4H64z M64 28h42v5H64z M64 37h42v5H64z M91 18h5v26h-5z M108 17h9v28h-9z"/>
+  </g>
+  <g transform="translate(640)">
+    <path fill-rule="evenodd" d="M7 17l16 5h69l14-9h10v36h-10l-14-8H58l-4 11-9-3 3-9H23L7 46z M28 26v3h55v-3z"/>
+    <path d="M60 13h12v8H60z"/>
+  </g>
+  <g transform="translate(768)">
+    <path fill-rule="evenodd" d="M8 24l19 4 9-6h18l8-6h47v-3h8v19H75l-2 4H44l-9 14-10-4 7-14-18 7-6-2z M73 21v4h26v-4z"/>
+    <path fill-rule="evenodd" d="M75 42a14 14 0 1 1-28 0 14 14 0 1 1 28 0z M66 42a5 5 0 1 0-10 0 5 5 0 1 0 10 0z"/>
+  </g>
+</svg>

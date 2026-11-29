@@ -1,0 +1,194 @@
+[
+  {
+    "id": "Calm",
+    "prompt": "A cheerful anime heroine stands comfortably and breathes, with a gentle sway, soft knees and relaxed shoulders.",
+    "seconds": 3,
+    "seed": 6721
+  },
+  {
+    "id": "Walk",
+    "prompt": "A cheerful anime heroine walks forward with short, lively even steps. Her relaxed hands swing in time and her head stays steady. Continues walking.",
+    "seconds": 3.2,
+    "seed": 6732
+  },
+  {
+    "id": "Back",
+    "prompt": "A cheerful anime heroine walks straight backwards taking even small steps, facing the same way and swinging her arms lightly.",
+    "seconds": 3.2,
+    "seed": 6743
+  },
+  {
+    "id": "Jog",
+    "prompt": "A cheerful anime heroine jogs straight forward, lightly bouncing from one foot to the other, bent elbows staying close to her sides.",
+    "seconds": 3.1,
+    "seed": 6754
+  },
+  {
+    "id": "Dash",
+    "prompt": "A cheerful anime heroine sprints forward with a springy stride and swinging bent arms, staying upright enough to see ahead.",
+    "seconds": 2.7,
+    "seed": 6765
+  },
+  {
+    "id": "LightRun",
+    "prompt": "A lively young woman is already running straight forward at an even, quick pace. She continues running for the entire clip. Her weight passes smoothly over each foot, each heel folds up behind her, the opposite knee comes forward, and both feet briefly leave the ground between steps. Her bent arms swing opposite her legs close to her sides and her head stays level. She looks ahead. Several regular alternating strides, with no turn or stop.",
+    "seconds": 4.8,
+    "seed": 25163
+  },
+  {
+    "id": "Start",
+    "prompt": "A cheerful anime heroine starts from rest then takes two quick running steps forward, leaning forward as her pace picks up.",
+    "seconds": 2.3,
+    "seed": 6776
+  },
+  {
+    "id": "Stop",
+    "prompt": "A cheerful anime heroine slows from a jog, plants one foot and gathers her feet, returning to a balanced standing pose.",
+    "seconds": 2.4,
+    "seed": 6787
+  },
+  {
+    "id": "Turn",
+    "prompt": "A cheerful anime heroine pivots in place a quarter turn to her right with two little foot placements, then settles.",
+    "seconds": 2.4,
+    "seed": 6798
+  },
+  {
+    "id": "Crouch",
+    "prompt": "A cheerful anime heroine slowly crouches down, bends both knees deeply with her feet flat and holds her low posture.",
+    "seconds": 2.8,
+    "seed": 6809
+  },
+  {
+    "id": "LowWalk",
+    "prompt": "A cheerful anime heroine walks forward while staying in a low crouch, alternating short deliberate steps with bent knees.",
+    "seconds": 3,
+    "seed": 6820
+  },
+  {
+    "id": "Jump",
+    "prompt": "A cheerful anime heroine dips her knees then jumps straight up, tucks her knees a little, descends, lands on both feet and stands up.",
+    "seconds": 2.5,
+    "seed": 6831
+  },
+  {
+    "id": "Leap",
+    "prompt": "A cheerful anime heroine takes a running step and springs forward into the air, landing softly and jogging on.",
+    "seconds": 2.7,
+    "seed": 6842
+  },
+  {
+    "id": "Flinch",
+    "prompt": "A cheerful anime heroine is startled and recoils with a quick shoulder movement, briefly drawing her hands inward, then regains her balance.",
+    "seconds": 2,
+    "seed": 6853
+  },
+  {
+    "id": "Tumble",
+    "prompt": "A cheerful anime heroine staggers, loses her balance and sinks to one knee with her shoulders slumped, like a cartoon character losing a round.",
+    "seconds": 2.3,
+    "seed": 6864
+  },
+  {
+    "id": "Return",
+    "prompt": "A cheerful anime heroine starts on one knee, rises briskly, steadies herself and adopts a bright ready stance.",
+    "seconds": 2.5,
+    "seed": 6875
+  },
+  {
+    "id": "PencilSwipe",
+    "prompt": "A young adult game character stands facing forward. Her right elbow is bent comfortably beside her waist as she holds a large red drawing pencil like a short baton, pointing forward. In one clear playful gesture she draws a wide rising diagonal line in the air in front of her, from outside her right hip towards the centre of her chest. Her shoulder turns a little, her elbow leads, the tip follows, then she brings her right hand back to her hip and stands still. Her open left hand stays to her left for balance. Both feet stay in place. A single smooth gesture.",
+    "seconds": 2.6,
+    "seed": 31467
+  },
+  {
+    "id": "PencilRun",
+    "prompt": "An athlete runs straight forward continuously for seven full running strides. From the first frame she is already running. Each knee drives forward as the opposite bent elbow swings back. Her feet lift clear of the ground, her rear heel folds up and both hands pump back and forth alongside the waist. She carries a short pencil in her right fist. She maintains a steady quick pace throughout, looking straight ahead with a relaxed upright torso.",
+    "seconds": 4.8,
+    "seed": 25163
+  },
+  {
+    "id": "SpadeLight",
+    "prompt": "A cheerful game character stands balanced with a short red toy pencil in her right hand. She flicks it in a brisk playful arc across her front at waist height, then returns her right hand to ready. Her open left hand balances at her left hip and stays clear of the pencil throughout. Her feet remain planted.",
+    "seconds": 2.4,
+    "seed": 24243
+  },
+  {
+    "id": "SpadeOverhead",
+    "prompt": "A woman stands still with her two hands clasped together in front of her body. She raises her clasped hands above her head, elbows softly bent. With both hands still together she brings them straight down in front of her to waist height in one smooth swoop. She returns to her starting pose.",
+    "seconds": 3.2,
+    "seed": 24157
+  },
+  {
+    "id": "Swing",
+    "prompt": "A cheerful anime heroine makes a broad playful sideways swoosh with a toy garden spade, winding back first, then follows through and returns to waiting.",
+    "seconds": 2.5,
+    "seed": 6886
+  },
+  {
+    "id": "Compact",
+    "prompt": "A cheerful anime heroine stands waiting with a small arcade toy held in front of her chest with two hands. Her elbows are bent and she sways very lightly.",
+    "seconds": 2.8,
+    "seed": 6897
+  },
+  {
+    "id": "Wide",
+    "prompt": "A cheerful anime heroine holds a long foam toy in front of her with her hands apart. She balances its weight while swaying softly in place.",
+    "seconds": 2.8,
+    "seed": 6908
+  },
+  {
+    "id": "Zoom",
+    "prompt": "A cheerful anime heroine raises a colourful toy viewer to eye level and leans toward it curiously before gently lowering it.",
+    "seconds": 2.5,
+    "seed": 6919
+  },
+  {
+    "id": "Heavy",
+    "prompt": "A cheerful anime heroine cradles a large heavy toy low in front of her with both arms and leans back slightly to balance its weight.",
+    "seconds": 2.8,
+    "seed": 6930
+  },
+  {
+    "id": "Shoulder",
+    "prompt": "A cheerful anime heroine balances an oversized festival prop next to one shoulder. She steadies it, shifts her weight and looks ahead.",
+    "seconds": 2.8,
+    "seed": 6941
+  },
+  {
+    "id": "Arc",
+    "prompt": "A cheerful anime heroine holds a short round toy launcher at her waist, raises it a little in front and brings it gently back down.",
+    "seconds": 2.8,
+    "seed": 6952
+  },
+  {
+    "id": "Draw",
+    "prompt": "A cheerful anime heroine takes a small toy from beside her hip with a quick flourish, brings it in front of her chest and settles.",
+    "seconds": 2.2,
+    "seed": 6963
+  },
+  {
+    "id": "Pulse",
+    "prompt": "A cheerful anime heroine holds a toy in both hands and reacts to a playful sudden pulse, her hands jumping slightly back before settling.",
+    "seconds": 2.1,
+    "seed": 6974
+  },
+  {
+    "id": "Warm",
+    "prompt": "A cheerful anime heroine steadies a large vibrating arcade toy at waist level as its vibration builds, then relaxes her shoulders.",
+    "seconds": 2.5,
+    "seed": 6985
+  },
+  {
+    "id": "Look",
+    "prompt": "A cheerful anime heroine stands with her feet planted and tilts her upper body to look up, then lowers her gaze and looks down before facing forward.",
+    "seconds": 3,
+    "seed": 6996
+  },
+  {
+    "id": "Side",
+    "prompt": "A cheerful young woman takes two bouncy little side steps to her right, facing forward the entire time. She softens her knees, steps sideways, closes her feet, and repeats. Her bent elbows and loose hands bounce lightly. She settles upright, facing forward.",
+    "seconds": 3.5,
+    "seed": 423
+  }
+]

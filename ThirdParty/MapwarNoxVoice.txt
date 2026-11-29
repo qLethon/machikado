@@ -1,0 +1,16 @@
+Nox character voice: AI-generated original voice.
+Built with Fish Audio.
+
+Generated with StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf
+(Drama-35B-A3B-Japanese-v3-small-IQ3_XXS), revision
+cca4c0d8cfab67a2bccbb634d52e544199ac5108.
+https://huggingface.co/StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf
+
+The selected original B sample is the voice reference; no actor recording or
+existing fictional character's audio was used. The game contains only the
+finished 53 voice clips. It does not contain model weights or a synthesis service.
+
+Model license and publisher attribution are preserved alongside this notice as
+FishAudioCommunityLicense.txt and DramaJapaneseNOTICE.txt.
+Generation sources, prompts, seeds, checksums, raw takes and mastering settings
+are retained in the source repository under Tools/Voice/Nox and Docs/NoxVoice.md.

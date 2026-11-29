@@ -1,0 +1,37 @@
+revision,ii_id,ii_name,wi_id,field,raw,scale,converted,unit,code_VA,interpretation
+23873.4574,4800134,Folding Shovel,4810000,wi_rate_of_fire_def,30,0.01,0.3,s,0xc61897-0xc618d9;0x9cfc5d-0x9cfc7d;0xc6aca7,"Base interval, before other firing restrictions"
+23873.4574,4800134,Folding Shovel,4810000,wi_rate_of_fire_max,30,0.01,0.3,s,0x9cfbf0-0x9cfc26;0xc6a9a2,Maximum-rate interval parameter
+23873.4574,4800134,Folding Shovel,4810000,wi_bullet_speed,0,1,0,cm/s,0xbd2514-0xbd2535;0xc6d996,Configured projectile speed
+23873.4574,4800134,Folding Shovel,4810000,wi_reload_time,100,0.01,1,s,0xc6b585-0xc6b5ae,Reload-time field reported by built-in diagnostics
+23873.4574,4800134,Folding Shovel,4810000,wi_change_time,60,0.01,0.6,s,0xc6b88a-0xc6b8b3,Weapon-change field reported by built-in diagnostics
+23873.4574,4800135,Cricket,4820000,wi_rate_of_fire_def,13,0.01,0.13,s,0xc61897-0xc618d9;0x9cfc5d-0x9cfc7d;0xc6aca7,"Base interval, before other firing restrictions"
+23873.4574,4800135,Cricket,4820000,wi_rate_of_fire_max,13,0.01,0.13,s,0x9cfbf0-0x9cfc26;0xc6a9a2,Maximum-rate interval parameter
+23873.4574,4800135,Cricket,4820000,wi_bullet_speed,0,1,0,cm/s,0xbd2514-0xbd2535;0xc6d996,Configured projectile speed
+23873.4574,4800135,Cricket,4820000,wi_reload_time,135,0.01,1.35,s,0xc6b585-0xc6b5ae,Reload-time field reported by built-in diagnostics
+23873.4574,4800135,Cricket,4820000,wi_change_time,70,0.01,0.7,s,0xc6b88a-0xc6b8b3,Weapon-change field reported by built-in diagnostics
+23873.4574,4800136,Zolo,4830000,wi_rate_of_fire_def,96,0.01,0.96,s,0xc61897-0xc618d9;0x9cfc5d-0x9cfc7d;0xc6aca7,"Base interval, before other firing restrictions"
+23873.4574,4800136,Zolo,4830000,wi_rate_of_fire_max,96,0.01,0.96,s,0x9cfbf0-0x9cfc26;0xc6a9a2,Maximum-rate interval parameter
+23873.4574,4800136,Zolo,4830000,wi_bullet_speed,0,1,0,cm/s,0xbd2514-0xbd2535;0xc6d996,Configured projectile speed
+23873.4574,4800136,Zolo,4830000,wi_reload_time,225,0.01,2.25,s,0xc6b585-0xc6b5ae,Reload-time field reported by built-in diagnostics
+23873.4574,4800136,Zolo,4830000,wi_change_time,70,0.01,0.7,s,0xc6b88a-0xc6b8b3,Weapon-change field reported by built-in diagnostics
+23873.4574,4800137,Jam,4840000,wi_rate_of_fire_def,50,0.01,0.5,s,0xc61897-0xc618d9;0x9cfc5d-0x9cfc7d;0xc6aca7,"Base interval, before other firing restrictions"
+23873.4574,4800137,Jam,4840000,wi_rate_of_fire_max,50,0.01,0.5,s,0x9cfbf0-0x9cfc26;0xc6a9a2,Maximum-rate interval parameter
+23873.4574,4800137,Jam,4840000,wi_bullet_speed,0,1,0,cm/s,0xbd2514-0xbd2535;0xc6d996,Configured projectile speed
+23873.4574,4800137,Jam,4840000,wi_reload_time,140,0.01,1.4,s,0xc6b585-0xc6b5ae,Reload-time field reported by built-in diagnostics
+23873.4574,4800137,Jam,4840000,wi_change_time,95,0.01,0.95,s,0xc6b88a-0xc6b8b3,Weapon-change field reported by built-in diagnostics
+23873.4574,4800138,MicroGun,4850000,wi_rate_of_fire_def,14,0.01,0.14,s,0xc61897-0xc618d9;0x9cfc5d-0x9cfc7d;0xc6aca7,"Base interval, before other firing restrictions"
+23873.4574,4800138,MicroGun,4850000,wi_rate_of_fire_max,14,0.01,0.14,s,0x9cfbf0-0x9cfc26;0xc6a9a2,Maximum-rate interval parameter
+23873.4574,4800138,MicroGun,4850000,wi_bullet_speed,0,1,0,cm/s,0xbd2514-0xbd2535;0xc6d996,Configured projectile speed
+23873.4574,4800138,MicroGun,4850000,wi_reload_time,100,0.01,1,s,0xc6b585-0xc6b5ae,Reload-time field reported by built-in diagnostics
+23873.4574,4800138,MicroGun,4850000,wi_change_time,60,0.01,0.6,s,0xc6b88a-0xc6b8b3,Weapon-change field reported by built-in diagnostics
+23873.4574,4800138,MicroGun,4850000,wi_ready_fire,100,0.01,1,s,0xa4ed08-0xa4ed23;0xa4f082-0xa4f097,Gatling readiness state threshold
+23873.4574,4800139,Sting Ray,4860000,wi_rate_of_fire_def,140,0.01,1.4,s,0xc61897-0xc618d9;0x9cfc5d-0x9cfc7d;0xc6aca7,"Base interval, before other firing restrictions"
+23873.4574,4800139,Sting Ray,4860000,wi_rate_of_fire_max,123,0.01,1.23,s,0x9cfbf0-0x9cfc26;0xc6a9a2,Maximum-rate interval parameter
+23873.4574,4800139,Sting Ray,4860000,wi_bullet_speed,3400,1,3400,cm/s,0xbd2514-0xbd2535;0xc6d996,Configured projectile speed
+23873.4574,4800139,Sting Ray,4860000,wi_reload_time,200,0.01,2,s,0xc6b585-0xc6b5ae,Reload-time field reported by built-in diagnostics
+23873.4574,4800139,Sting Ray,4860000,wi_change_time,90,0.01,0.9,s,0xc6b88a-0xc6b8b3,Weapon-change field reported by built-in diagnostics
+23873.4574,4800140,Hot Dog,4870000,wi_rate_of_fire_def,50,0.01,0.5,s,0xc61897-0xc618d9;0x9cfc5d-0x9cfc7d;0xc6aca7,"Base interval, before other firing restrictions"
+23873.4574,4800140,Hot Dog,4870000,wi_rate_of_fire_max,50,0.01,0.5,s,0x9cfbf0-0x9cfc26;0xc6a9a2,Maximum-rate interval parameter
+23873.4574,4800140,Hot Dog,4870000,wi_bullet_speed,3000,1,3000,cm/s,0xbd2514-0xbd2535;0xc6d996,Configured projectile speed
+23873.4574,4800140,Hot Dog,4870000,wi_reload_time,250,0.01,2.5,s,0xc6b585-0xc6b5ae,Reload-time field reported by built-in diagnostics
+23873.4574,4800140,Hot Dog,4870000,wi_change_time,90,0.01,0.9,s,0xc6b88a-0xc6b8b3,Weapon-change field reported by built-in diagnostics

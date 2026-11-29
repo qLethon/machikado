@@ -1,0 +1,20 @@
+{
+  "name": "スキャンルーム",
+  "source_scale": 20.0,
+  "source_sha256": "4b61664bdde03013e26bd38c9c8cfdffce6f112bde1d645d209809b2380bdaa8",
+  "jump_pads": [
+    {
+      "center": [
+        0.4,
+        -10.8,
+        -9e-06
+      ],
+      "radius": 2.54,
+      "landing": [
+        1.0,
+        -25.8,
+        14.227847
+      ]
+    }
+  ]
+}

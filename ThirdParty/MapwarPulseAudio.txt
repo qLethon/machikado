@@ -1,0 +1,68 @@
+Mapwar pulse sound effects
+
+Source recordings from Freesound, released individually under CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+BarryTheWhite - Smacks And Thwacks (m).wav
+https://freesound.org/people/BarryTheWhite/sounds/396345/
+Tools/Audio/Foley/body_1.wav through body_4.wav are four isolated takes.
+
+_sinny_ - small metal clasp (open, close, switching)
+https://freesound.org/people/_sinny_/sounds/822397/
+Tools/Audio/Foley/clasp.wav
+
+simon.danielsson - Percussive-001.wav
+https://freesound.org/people/simon.danielsson/sounds/460701/
+Tools/Audio/Foley/scrap.wav
+
+The mono source excerpts were taken from the public high-quality MP3 previews.
+The game assets layer, repitch, filter and envelope these recordings with
+a ReaSynth pulse in REAPER. The wall return and surface hit render separately.
+
+The seven toy weapons are rendered by Tools/Audio/build_weapon_sounds.py.
+Additional CC0 recordings in Tools/Audio/Foley, trimmed and converted to mono:
+
+Breviceps - Balloon Pop / Christmas cracker / Confetti Cannon
+https://freesound.org/people/Breviceps/sounds/458398/
+balloon_pop.wav (from the public high-quality preview)
+
+JumboSizedFish - Toy Double Barrel Shotgun Sounds
+https://opengameart.org/content/toy-double-barrel-shotgun-sounds
+toy_spring.wav and toy_latch.wav (dual-trigger and cocked takes)
+
+rubberduck - 25 CC0 bang / firework SFX
+https://opengameart.org/content/25-cc0-bang-firework-sfx
+firework_snap.wav, firework_body.wav and firework_roll.wav
+(shot_03, bang_01 and cannon_01)
+
+Footsteps and landing, rendered by Tools/build_sounds.py:
+Kenney - Impact Sounds (CC0 1.0)
+https://kenney.nl/assets/impact-sounds
+Tools/Audio/Footsteps contains the legacy mono PCM decodes of
+footstep_concrete_000 through _003 and impactWood_light_000 and _002.
+
+Field recordings for the current game mix (CC0 1.0)
+
+Tools/Audio/Foley/Recordings contains edited mono excerpts.
+Tabasco — Gunshot Sounds (sidearm, carbine, pellet_report and long_report)
+https://opengameart.org/content/gunshot-sounds
+SpringySpringo — Gun reload sounds (airsoft fore_end, bolt and latch movements)
+https://opengameart.org/content/gun-reload-sounds
+johanwestling — gun_9mm_15m_in_front_m10.wav (range takes with outdoor decay)
+https://freesound.org/people/johanwestling/sounds/377789/
+qubodup — Swoosh Metal Rod Swing Sound made with Bamboo Stick (bamboo)
+https://freesound.org/people/qubodup/sounds/60006/
+LukaCafuka — Firework Launch (1) (lift)
+https://freesound.org/people/LukaCafuka/sounds/750684/
+Foxfire- — Plastic Container Tap (shell_tap)
+https://freesound.org/people/Foxfire-/sounds/844254/
+Sadiquecat — Plastic bassin hand hit (cavity takes)
+https://freesound.org/people/Sadiquecat/sounds/801822/
+
+Tools/Audio/Footsteps/Recordings contains the following mono footfalls.
+JohnsonBrandEditing — Walking on pavement.wav (pavement)
+https://freesound.org/people/JohnsonBrandEditing/sounds/244310/
+vmgraw — RUNNING 1.wav (run)
+https://freesound.org/people/vmgraw/sounds/257700/
+GboxMikeFozzy — Footsteps (subway)
+https://opengameart.org/content/footsteps-0
