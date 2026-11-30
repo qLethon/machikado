@@ -75,6 +75,34 @@ bool FMapwarPredictionTest::RunTest(const FString&) {
     capsule.fuse=.2f; receiveProjectile(capsule);
     local.advanceProjectiles(.21f,{},false);
     TestTrue(TEXT("A guest continues the host's remaining fuse"),local.projectiles.empty());
+    // Join while the grenade is tumbling, between two fixed simulation steps.
+    auto rolling=world;
+    rolling.projectiles={district::launchToy(912,0,district::Weapon::Grenade,
+        {0,0,district::eyeHeight(0)},{.8660254f,0,-.5f})};
+    rolling.advanceProjectiles(.173f,{});
+    if (!TestTrue(TEXT("The authority has a live spinning grenade on the floor"),
+        rolling.projectiles.size()==1 && rolling.projectiles[0].fuseRunning() &&
+        district::dot(rolling.projectiles[0].body.spin,rolling.projectiles[0].body.spin)>.1f)) return false;
+    const auto& snapshot=rolling.projectiles[0];
+    receiveProjectile(snapshot);
+    if (!TestEqual(TEXT("The late observer restores one tumbling grenade"),int(local.projectiles.size()),1)) return false;
+    const auto& replica=local.projectiles[0];
+    const auto spinError=district::difference(replica.body.spin,snapshot.body.spin);
+    const float rotationDot=district::dot(replica.body.rotation.xyz,snapshot.body.rotation.xyz)
+        +replica.body.rotation.w*snapshot.body.rotation.w;
+    TestTrue(TEXT("The snapshot preserves spin, orientation and the partial physics step"),
+        district::dot(spinError,spinError)<.000001f && FMath::Abs(rotationDot)>.99999f &&
+        FMath::IsNearlyEqual(replica.body.remainder,snapshot.body.remainder,.000001f));
+    for (int frame=0;frame<8;++frame) {
+        rolling.advanceProjectiles(1.f/30,{},false);
+        for (int substep=0;substep<4;++substep) local.advanceProjectiles(1.f/120,{},false);
+    }
+    if (!TestTrue(TEXT("Both simulations keep the armed grenade until its fuse ends"),
+        rolling.projectiles.size()==1 && local.projectiles.size()==1)) return false;
+    const auto offset=district::difference(rolling.projectiles[0].position,local.projectiles[0].position);
+    TestTrue(TEXT("The late observer follows the host's post-contact path at a different frame rate"),
+        district::dot(offset,offset)<.05f*.05f);
+    local.advanceProjectiles(1.f,{},false);
     auto sky=world;
     sky.projectiles.push_back(district::launchToy(911,0,district::Weapon::Bazooka,{0,0,2},{0,0,1}));
     sky.advanceProjectiles(14.f,{});

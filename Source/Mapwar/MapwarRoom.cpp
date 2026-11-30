@@ -587,12 +587,16 @@ void FMapwarRoom::Fire(district::Round& Game, int Id, int Life, float Yaw, float
 }
 
 void FMapwarRoom::SendProjectile(int Peer,const district::ToyProjectile& Shot,int Move) {
-    FString event=FString::Printf(TEXT("P %d %d %d %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f"),RoundId,
+    FString event=FString::Printf(TEXT("P %d %d %d %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g"),RoundId,
         Shot.serial,Shot.owner,int(Shot.weapon),Shot.position.x,Shot.position.y,Shot.position.z,
         Shot.velocity.x,Shot.velocity.y,Shot.velocity.z,Shot.remaining);
-    // Ordinary launches retain the original record. Late joiners need the current capsule timer.
-    if (Shot.weapon==district::Weapon::Grenade && (Shot.age>0 || Shot.fuseRunning()))
-        event+=FString::Printf(TEXT(" %.4f %d %d"),FMath::Max(.0001f,Shot.fuse),Shot.bounces,int(Shot.resting));
+    // An in-flight snapshot resumes the same fixed tick, hull orientation and rotation.
+    if (Shot.weapon==district::Weapon::Grenade && (Shot.age>0 || Shot.fuseRunning() || Shot.body.remainder>0)) {
+        const auto& body=Shot.body;
+        event+=FString::Printf(TEXT(" %.9g %d %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g"),
+            FMath::Max(.00001f,Shot.fuse),Shot.bounces,int(Shot.resting),body.rotation.xyz.x,body.rotation.xyz.y,
+            body.rotation.xyz.z,body.rotation.w,body.spin.x,body.spin.y,body.spin.z,body.remainder);
+    }
     if (Shot.variant!=district::WeaponVariant::Starter) event+=FString::Printf(TEXT(" %d"),int(Shot.variant));
     if (Move) event=FString::Printf(TEXT("OWN %d %d "),Shot.ownerLife,Move)+event;
     Send(Peer,event);
@@ -1498,10 +1502,11 @@ void FMapwarRoom::Line(const FString& Message, district::Round& Game) {
                 }
                 int Round, Serial, Slot;
                 if (!Integer(W[1],Round,MAX_int32) || Round!=RoundId || !Integer(W[2],Serial,MAX_int32)) return;
-                if (W[0]==TEXT("P") && (W.Num()==12 || W.Num()==13 || W.Num()==15 || W.Num()==16)) {
+                const bool rigid=W.Num()==23 || W.Num()==24;
+                if (W[0]==TEXT("P") && (W.Num()==12 || W.Num()==13 || W.Num()==15 || W.Num()==16 || rigid)) {
                     district::ToyProjectile Shot{};
-                    const bool timer=W.Num()==15 || W.Num()==16;
-                    const bool model=W.Num()==13 || W.Num()==16;
+                    const bool timer=W.Num()==15 || W.Num()==16 || rigid;
+                    const bool model=W.Num()==13 || W.Num()==16 || W.Num()==24;
                     int variant=0;
                     if (!Integer(W[3],Shot.owner,LastSeat) || !Integer(W[4],Slot,int(district::weapons.size())-1) ||
                         !district::isLauncher(static_cast<district::Weapon>(Slot)) ||
@@ -1523,6 +1528,17 @@ void FMapwarRoom::Line(const FString& Message, district::Round& Game) {
                     if (timer && (!Number(W[12],Shot.fuse,std::max(2.f,projectile.fuseSeconds)) || Shot.fuse<=0 ||
                         !Integer(W[13],Shot.bounces,2048) || !Integer(W[14],resting,1))) return;
                     Shot.resting=resting!=0;
+                    if (rigid) {
+                        auto& body=Shot.body;
+                        auto& q=body.rotation;
+                        if (Shot.weapon!=district::Weapon::Grenade ||
+                            !Number(W[15],q.xyz.x,1.00001f) || !Number(W[16],q.xyz.y,1.00001f) ||
+                            !Number(W[17],q.xyz.z,1.00001f) || !Number(W[18],q.w,1.00001f) ||
+                            FMath::Abs(district::dot(q.xyz,q.xyz)+q.w*q.w-1.f)>.0001f ||
+                            !Number(W[19],body.spin.x,10000.f) || !Number(W[20],body.spin.y,10000.f) ||
+                            !Number(W[21],body.spin.z,10000.f) || !Number(W[22],body.remainder,district::GrenadeBody::tick) ||
+                            body.remainder<0) return;
+                    }
                     if (move && Shot.owner==LocalId) {
                         for (auto& trail:Game.trails) if (trail.projectile==-move) trail.projectile=Serial;
                         for (auto& puff:Game.rocketSmoke) if (puff.serial==-move) puff.serial=Serial;

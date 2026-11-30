@@ -85,16 +85,12 @@ struct Painter {
         FVector p=world(shot.position);
         if (!arc) p=world(district::rocketVisualPoint(shot.position,shot.muzzleOffset,
                           district::projectilePathLimit(shot.weapon,shot.variant)-shot.remaining));
-        // Keep the visual capsule just above the simulation's point of street contact.
-        if (arc) p.Z+=7;
-        FVector axis=world(shot.velocity).GetSafeNormal(.001,FVector::ForwardVector);
-        if (arc) {
-            const float phase=shot.age*11.f;
-            axis=FVector(cos(phase),.32,sin(phase)).GetSafeNormal();
-        }
-        FVector side=FVector::CrossProduct(axis,FVector::UpVector).GetSafeNormal(.001,FVector::RightVector);
-        FVector up=FVector::CrossProduct(axis,side);
-        const float capsule[][2]={{-10,2},{-7,6},{-2,7},{1,7.4f},{4,7},{8,5.2f},{10,1}};
+        const FVector axis=arc ? world(shot.body.rotation.rotate({0,0,1})).GetSafeNormal()
+                               : world(shot.velocity).GetSafeNormal(.001,FVector::ForwardVector);
+        const FVector side=arc ? world(shot.body.rotation.rotate({1,0,0})).GetSafeNormal()
+                               : FVector::CrossProduct(axis,FVector::UpVector).GetSafeNormal(.001,FVector::RightVector);
+        const FVector up=FVector::CrossProduct(axis,side);
+        const float capsule[][2]={{-17.05f,2},{-10.16f,8},{-3,8.5f},{2,8.61f},{6,8.5f},{10.16f,8},{17.05f,1}};
         const float rocket[][2]={{-19,.7f},{-17,4},{-12,4},{-10,3.6f},{6,4.5f},{12,3.5f},{18,.2f}};
         const int capsulePaint[]={4,3,5,9,8,5};
         const int rocketPaint[]={6,1,6,7,4,5};

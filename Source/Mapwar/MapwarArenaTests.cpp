@@ -827,8 +827,11 @@ bool FMapwarWeaponsTest::RunTest(const FString&) {
     G.advanceProjectiles(.14f,{},false);
     if (!TestTrue(TEXT("A remote capsule reflects off the wall before the blast packet arrives"),
                   G.projectiles.size()==1 && G.projectiles.front().bounces==1)) return false;
-    TestEqual(TEXT("A normal wall returns one eighth of the incoming normal velocity"),
-              G.projectiles.front().velocity.x,-.125f*testShot.velocity.x,.001f);
+    const auto& reflected=G.projectiles.front();
+    TestEqual(TEXT("A head-on wall hit reverses travel near the material rebound speed"),
+              reflected.velocity.x,-.125f*testShot.velocity.x,.2f);
+    TestTrue(TEXT("The off-centre wall contact also tumbles the convex capsule"),
+             dot(reflected.body.spin,reflected.body.spin)>.1f);
     G.projectiles.clear();
     G.nav[G.index(3.f,.2f)]=2;
     rival.protection=0;
@@ -860,6 +863,79 @@ bool FMapwarWeaponsTest::RunTest(const FString&) {
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMapwarGrenadeRollTest,"Mapwar.Gameplay.GrenadeRoll",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FMapwarGrenadeRollTest::RunTest(const FString&) {
+    using namespace district;
+    // See Docs/Reference/grenade-footage.md and grenade-code.json. The Japanese
+    // side view gives ~11 m for one low shot. Check the envelope, not an exact
+    // video distance: the shooter's equipment and the surface differ by game.
+    struct Sample { int pitch; float minimum,maximum; };
+    for (const Sample sample : {Sample{0,4.7f,12.f}, {-30,5.5f,10.f}, {-45,4.5f,10.f}, {89,-.5f,.7f}}) {
+        float previousDistance=0;
+        for (int fps : {30,60,120,128}) {
+            Round game;
+            game.nav.assign(grid*grid,2); game.elev.assign(grid*grid,0);
+            game.screen=Screen::Play; game.player={0,0,eyeHeight(0)};
+            game.weapon=Weapon::Grenade; game.pitch=sample.pitch*pi/180.f;
+            game.pulse(game,{&game});
+            if (!TestEqual(TEXT("One toy grenade launched"),int(game.projectiles.size()),1)) return false;
+            const auto initial=game.projectiles.front();
+            float contactX=0;
+            bool armed=false;
+            float earlyTravel=-1;
+            for (int frame=0;frame<5*fps && !game.projectiles.empty();++frame) {
+                const auto previous=game.projectiles.front();
+                game.advanceProjectiles(1.f/fps,{});
+                if (game.projectiles.empty()) continue;
+                const auto& shot=game.projectiles.front();
+                if (!armed && shot.fuseRunning()) {
+                    // Locate contact inside the display frame using the fuse clock.
+                    const float contactTime=shot.age-(initial.fuse-shot.fuse);
+                    contactX=initial.position.x+initial.velocity.x*contactTime;
+                    armed=true;
+                }
+                const float sampleFuse=initial.fuse-.30f;
+                if (sample.pitch==0 && previous.fuse>sampleFuse && shot.fuse<=sampleFuse) {
+                    const float t=(previous.fuse-sampleFuse)/(previous.fuse-shot.fuse);
+                    earlyTravel=FMath::Lerp(previous.position.x,shot.position.x,t)-contactX;
+                }
+            }
+            if (!TestTrue(TEXT("One burst follows contact"),armed && game.blasts.size()==1)) return false;
+            const float distance=game.blasts[0].position.x-contactX;
+            const FString label=FString::Printf(TEXT("%d degrees, %d fps, %.3f m from contact to burst"),sample.pitch,fps,distance);
+            TestTrue(label,distance>=sample.minimum && distance<=sample.maximum);
+            if (sample.pitch==0)
+                TestEqual(TEXT("Travel in the first 0.30 s agrees with the Japanese side-view estimate"),
+                          earlyTravel,5.9f,.7f);
+            if (fps!=30) TestEqual(label+TEXT(" agrees across frame rates"),distance,previousDistance,.015f);
+            previousDistance=distance;
+        }
+    }
+    // A partly embedded capsule must consume time and leave room for other
+    // projectiles even when a corner keeps reporting immediate contacts.
+    Round corner;
+    corner.screen=Screen::Play;
+    corner.nav.assign(grid*grid,2); corner.elev.assign(grid*grid,0);
+    Mesh walls; walls.batch.resize(2);
+    walls.batch[1]={{1,-2,0},{1,2,0},{1,2,2},{1,-2,0},{1,2,2},{1,-2,2},
+                    {-2,1,0},{2,1,2},{2,1,0},{-2,1,0},{-2,1,2},{2,1,2}};
+    corner.collision.build(walls,2,{});
+    corner.projectiles.push_back(launchToy(20,0,Weapon::Grenade,{.97f,.97f,.087f},{.52f,.56f,-.645f}));
+    int contactCount=0;
+    for (int frame=0;frame<65 && !corner.projectiles.empty();++frame) {
+        corner.advanceProjectiles(1.f/60,{});
+        if (corner.projectiles.empty()) break;
+        const auto& shot=corner.projectiles.front();
+        if (!TestTrue(TEXT("Simultaneous floor and wall overlaps have a bounded contact count"),
+            shot.bounces-contactCount<=8)) return false;
+        contactCount=shot.bounces;
+    }
+    TestTrue(TEXT("The wedged grenade still arms and bursts once"),
+             contactCount>0 && corner.projectiles.empty() && corner.blasts.size()==1);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMapwarStarterWeaponsTest,"Mapwar.Gameplay.ToyStarterWeapons",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
 bool FMapwarStarterWeaponsTest::RunTest(const FString&) {
@@ -879,7 +955,9 @@ bool FMapwarStarterWeaponsTest::RunTest(const FString&) {
             const float vx=scale*std::cos(pitch), vz=scale*(std::sin(pitch)+.1f);
             TestEqual(TEXT("Launch speed includes the normalized upward aim offset"),initial.velocity.x,vx,.001f);
             TestEqual(TEXT("Launch vertical velocity includes the upward aim offset"),initial.velocity.z,vz,.001f);
-            const float contactTime=(vz+std::sqrt(vz*vz+2.f*27.5f*initial.position.z))/27.5f;
+            // The lower tip of the upright collision hull reaches the floor first.
+            const float heightAboveFloor=initial.position.z-GrenadeBody::tip;
+            const float contactTime=(vz+std::sqrt(vz*vz+2.f*27.5f*heightAboveFloor))/27.5f;
             float firstContact=-1,contactX=0,elapsed=0;
             for (int frame=0;!game.projectiles.empty() && frame<5*fps;++frame) {
                 elapsed+=1.f/fps;

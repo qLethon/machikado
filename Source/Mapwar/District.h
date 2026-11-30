@@ -1306,6 +1306,38 @@ struct Round : Runner {
         const float length=std::sqrt(dot(n,n));
         return length>.01f ? along({},n,1.f/length) : along({},direction,-1.f);
     }
+    Contact castGrenade(const ToyProjectile& shot,Point delta,float stepSeconds,const Participants& players,
+                        Point& contactNormal,Point& planePoint,float& fraction) const {
+        const float distance=std::sqrt(dot(delta,delta));
+        const auto aim=along({},delta,1.f/std::max(.000001f,distance));
+        auto hit=cast(shot.owner,shot.position,aim,distance,players);
+        fraction=1.f;
+        if (hit.surface || hit.target) {
+            fraction=distance>0 ? std::clamp(dot(difference(hit.end,shot.position),aim)/distance,0.f,1.f) : 0.f;
+            if (hit.surface) {
+                contactNormal=bounceNormal(hit.end,aim);
+                planePoint=hit.end;
+            }
+        }
+        if (shot.resting) return hit;
+        auto next=shot.body.rotation;
+        next.advance(shot.body.spin,stepSeconds);
+        for (const auto& vertex:GrenadeBody::hull) {
+            const auto lever=shot.body.rotation.rotate(vertex);
+            const auto start=along(shot.position,lever,1.f);
+            const auto path=along(delta,difference(next.rotate(vertex),lever),1.f);
+            const float length=std::sqrt(dot(path,path));
+            if (length<.000001f) continue;
+            const auto direction=along({},path,1.f/length);
+            const auto edge=cast(shot.owner,start,direction,length*fraction,{});
+            if (!edge.surface) continue;
+            fraction=std::clamp(dot(difference(edge.end,start),direction)/length,0.f,fraction);
+            contactNormal=bounceNormal(edge.end,direction);
+            planePoint=edge.end;
+            hit={along(shot.position,delta,fraction),nullptr,true};
+        }
+        return hit;
+    }
     void bindRocketMuzzle(int serial,Point offset) {
         if (dot(offset,offset)>=4.f) return;
         for (auto& shot:projectiles) if (shot.serial==serial) shot.muzzleOffset=offset;
@@ -1351,7 +1383,22 @@ struct Round : Runner {
             const auto& physics=definition.behavior.projectile;
             const bool capsule=shot.weapon==Weapon::Grenade;
             bool done=false;
-            for (float left=dt;left>.00001f && !done;) {
+            int ticks=1;
+            if (capsule) {
+                shot.body.remainder+=dt;
+                ticks=int((shot.body.remainder+1.e-7f)/GrenadeBody::tick);
+                shot.body.remainder=std::max(0.f,shot.body.remainder-ticks*GrenadeBody::tick);
+            }
+            float left=0;
+            std::array<Point,4> contactPlanes{};
+            size_t contactsThisTick=0;
+            for (int tick=0;!done && (tick<ticks || left>.00001f);) {
+                if (left<=.00001f) {
+                    left=capsule ? GrenadeBody::tick : dt;
+                    ++tick;
+                    contactsThisTick=0;
+                    if (left<=.00001f) break;
+                }
                 // Recharged starts the fuse at the first terrain contact.
                 const bool timed=capsule && shot.fuseRunning();
                 const float lifetimeLeft=physics.lifetimeSeconds>0 ? std::max(0.f,physics.lifetimeSeconds-shot.age) : left;
@@ -1361,35 +1408,51 @@ struct Round : Runner {
                 const float length=std::sqrt(dot(delta,delta));
                 const float travel=capsule ? length : std::min(length,shot.remaining);
                 auto dir=along({},delta,1.f/std::max(length,.00001f));
-                auto hit=cast(shot.owner,shot.position,dir,travel,players);
+                Point contactNormal{},planePoint{};
+                float contactFraction=1.f;
+                auto hit=capsule ? castGrenade(shot,delta,step,players,contactNormal,planePoint,contactFraction)
+                                 : cast(shot.owner,shot.position,dir,travel,players);
                 const auto moved=difference(hit.end,shot.position);
                 const float actual=std::sqrt(dot(moved,moved));
                 const bool rebound=capsule && hit.surface && !hit.target;
                 const bool interrupted=hit.surface || hit.target || travel<length;
-                const float travelTime=interrupted && length>0
+                const float travelTime=capsule ? std::max(std::min(.00001f,step),step*contactFraction) : interrupted && length>0
                     ? std::clamp(step*actual/length,std::min(.00001f,step),step) : step;
                 left-=travelTime;
                 shot.position=hit.end;
                 shot.age+=travelTime;
                 if (capsule) {
                     if (timed) shot.fuse-=travelTime;
-                    if (!shot.resting) shot.velocity.z-=physics.gravity*travelTime;
+                    if (!shot.resting) {
+                        shot.velocity.z-=physics.gravity*travelTime;
+                        shot.body.rotation.advance(shot.body.spin,travelTime);
+                    }
                     if (rebound) {
-                        const auto n=bounceNormal(hit.end,dir);
-                        const float incoming=std::min(0.f,dot(shot.velocity,n));
-                        const float normalImpulse=-(1.f+physics.restitution)*incoming;
-                        const Point tangent=along(shot.velocity,n,-incoming);
-                        const float tangentSpeed=std::sqrt(dot(tangent,tangent));
-                        // Point contact with Coulomb friction. Angular motion is not simulated.
-                        const float slide=tangentSpeed>physics.staticFriction*normalImpulse
-                            ? std::max(0.f,tangentSpeed-physics.dynamicFriction*normalImpulse) : 0.f;
-                        shot.velocity=along({},n,-physics.restitution*incoming);
-                        if (slide>0) shot.velocity=along(shot.velocity,tangent,slide/tangentSpeed);
-                        shot.position=along(hit.end,n,.012f);
+                        shot.body.rebound(shot.velocity,contactNormal,physics.restitution,physics.staticFriction,physics.dynamicFriction);
+                        float separation=dot(difference(shot.position,planePoint),contactNormal);
+                        float support=0;
+                        for (Point vertex:GrenadeBody::hull)
+                            support=std::max(support,-dot(shot.body.rotation.rotate(vertex),contactNormal));
+                        shot.position=along(shot.position,contactNormal,std::max(0.f,support-separation)+.0005f);
                         ++shot.bounces;
-                        if (n.z>.65f && slide==0.f && dot(shot.velocity,n)<.85f) {
+                        contactPlanes[contactsThisTick++]=contactNormal;
+                        if (contactsThisTick==contactPlanes.size()) {
+                            // A wedged hull can hit the same faces without moving. Keep this
+                            // resolved pose for the remainder of the tick and carry its spin
+                            // and free tangent velocity into the next sweep.
+                            for (Point plane:contactPlanes)
+                                shot.velocity=along(shot.velocity,plane,-std::min(0.f,dot(shot.velocity,plane)));
+                            const float held=std::min(left,std::max(0.f,shot.fuse));
+                            shot.age+=held;
+                            shot.fuse-=held;
+                            left=0;
+                            hit.end=shot.position;
+                        }
+                        if (contactNormal.z>.999f && dot(shot.velocity,shot.velocity)<.0004f &&
+                            dot(shot.body.spin,shot.body.spin)<.01f) {
                             shot.resting=true;
                             shot.velocity={};
+                            shot.body.spin={};
                         }
                     }
                 } else shot.remaining-=actual;

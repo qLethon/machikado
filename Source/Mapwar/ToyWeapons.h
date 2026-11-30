@@ -1,5 +1,6 @@
 #pragma once
 #include "PulseTrail.h"
+#include "GrenadeBody.h"
 #include "ShotgunPatterns.h"
 #include <cstdint>
 
@@ -248,6 +249,7 @@ struct ToyProjectile {
     Point muzzleOffset{};
     float age=0;
     WeaponVariant variant=WeaponVariant::Starter;
+    GrenadeBody body{};
     bool fuseRunning() const { return bounces>0 || resting; }
 };
 inline ToyProjectile launchToy(int serial,int owner,Weapon weapon,Point origin,Point aim,WeaponVariant variant=WeaponVariant::Starter) {

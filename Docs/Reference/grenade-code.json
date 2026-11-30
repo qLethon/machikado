@@ -10,7 +10,7 @@
     "weapon_row_byte_offset": 1012226,
     "weapon_model": "Grenade/WPN_GRENADE_001_01.kfm"
   },
-  "scope": "Static read-only client and data analysis. Values apply to the ordinary single-shot, unmodified Recharged starter Hot Dog. No footage, runtime measurement or Japanese ToyWars executable used.",
+  "scope": "Read-only client and data analysis of the ordinary single-shot, unmodified Recharged starter Hot Dog, with a separate offline PhysX plane replay. These are not measurements from a live match or from the Japanese ToyWars executable.",
   "image": {
     "file": "unpacked_Microvolts.exe",
     "sha256": "bdc993f3f9b785f7aa2c4f8968e5144829518fe8863578c388c781d927b8318b",
@@ -246,6 +246,77 @@
         "observation": "CDynamics::SetActorMaterial rewrites the shape material index; type 5 convex shape path is supported."
       }
     ]
+  },
+  "rigid_body_reference": {
+    "asset": "weapon/Bullet/Grenade_1.nif",
+    "sha256": "f0b95ba84f30dfacc6a803274d894b5158da9c0890f81fd2aa328988b96c7027",
+    "nif_version": "20.6.0.0",
+    "physics_runtime_file_version": "2.8.4.4",
+    "cooked_convex": {
+      "block_type": "NiPhysXMeshDesc",
+      "byte_offset": 17197,
+      "byte_count": 1258,
+      "sha256": "461a908e34ee2961ec5d08bedfc099b87d174a7d8e408e246f8d4b16d1cd235a",
+      "vertex_count": 10,
+      "axis": "local Z",
+      "geometry": "Two tips on the axis. Between the tips are two square cross sections, each with four vertices on the local X and Y axes. Grenade_1 through Grenade_5 share the same ten vertices.",
+      "tip_distance_from_centre_cm": 17.050251,
+      "cross_section_distance_from_centre_cm": 10.16171,
+      "cross_section_vertex_radius_cm": 8.611088,
+      "volume_cm3": 3695.05127,
+      "principal_inertia_per_unit_mass_cm2": [65.88135, 65.88135, 22.89466]
+    },
+    "body": {
+      "actor": "Grenade_tan",
+      "mass_in_body_descriptor": 0.1,
+      "frozen_rotation_axes": [],
+      "authored_initial_angular_velocity_rad_per_s": [0, 0, 0],
+      "maximum_angular_velocity_in_body_descriptor": -1,
+      "maximum_angular_velocity_meaning": "Use the SDK-wide default.",
+      "solver_iterations": 4,
+      "shape_skin_width_cm": 0.05,
+      "activated_linear_damping": 0,
+      "activated_angular_damping": 0,
+      "orientation_limits": "The stored actor and shape rotations cancel to first order. Initialization orients the visual root using the launch direction. The activation routine explicitly sets the dynamic actor position and linear velocity. The complete in-game initial collision orientation has not been measured."
+    }
+  },
+  "world_contact_reference": {
+    "scene_materials": [
+      {"name": "MTL_CONCRETE", "index": 1, "static_friction": 1.5, "dynamic_friction": 1.5, "restitution": 0.5},
+      {"name": "MTL_METAL", "index": 2, "static_friction": 1.5, "dynamic_friction": 1.5, "restitution": 0.5},
+      {"name": "MTL_WOOD", "index": 3, "static_friction": 1.5, "dynamic_friction": 1.5, "restitution": 0}
+    ],
+    "evidence": "CPhysXSceneMgr creates both simulation scenes. The concrete and metal descriptors explicitly set restitution to 0.5, while the wood descriptor receives the wood table value. All three have zero combine mode (average).",
+    "asset_material_example": "map001/World_colb.nif and World_colp.nif contain multiple named collision actors with the same NIF material: static/dynamic friction 0.3 and restitution 0. The runtime surface assigned to a particular triangle must be checked separately.",
+    "combined_contact_examples": {
+      "grenade_concrete_or_metal": {"static_friction": 1.15, "dynamic_friction": 1.55, "restitution": 0.375},
+      "grenade_wood": {"static_friction": 1.15, "dynamic_friction": 1.55, "restitution": 0.125},
+      "grenade_with_unchanged_example_nif_material": {"static_friction": 0.55, "dynamic_friction": 0.95, "restitution": 0.125}
+    }
+  },
+  "flat_floor_solver_replay": {
+    "scope": "Independent offline simulation with the Recharged installation's PhysX 2.8.4.4 and cooked Grenade_1 collision mesh. The measurements describe these controlled plane scenes; Japanese ToyWars and Recharged match footage were not used for these distances.",
+    "physx_core_dll_sha256": "179aa91dae2ea6367bcc357177b00caca49dd53455c3afb8c1da003da6fd3527",
+    "conditions": {
+      "scene": "Fresh CPU scene for each shot. Infinite static plane at Z=0, normal +Z, gravity (0,0,-2750) cm/s². One call to simulate(1/hz) per sample, NX_TIMESTEP_VARIABLE, flushStream, blocking fetchResults. Four contact solver iterations.",
+      "projectile": "Load the cooked convex above with createConvexMesh. Place the actor at (0,0,140) cm with the shape centered on the actor. Body mass 0.1, flags 0x900, zero angular/linear damping and initial spin. The created actor reported a 7 rad/s maximum angular velocity in all 144 runs.",
+      "contact": "NX_SKIN_WIDTH=0.025, projectile shape skin width=0.05 cm, NX_BOUNCE_THRESHOLD=-0.75 cm/s. Grenade and surface use the separate source material values listed above with the SDK's default average combine modes.",
+      "orientation": "Upright has the long axis at +Z. Along input rotates the long axis about +Y by (90 minus input pitch) degrees, before the upward velocity bias. These are two tested initial poses.",
+      "launch": "For input pitch p, velocity is 3000 cm/s times normalize(cos(p), 0, sin(p)+0.1), in the +X direction.",
+      "measurement": "Record the actor X coordinate at the end of the first simulation step reporting NX_NOTIFY_ON_START_TOUCH with the floor. Subtract it from X exactly hz steps later. This is signed horizontal displacement over one second, including any further bounces.",
+      "sample_grid": "144 runs: three plane materials, two initial poses, 60/120/240/480 Hz and six input pitches (0, -15, -30, -45, 45, 89 degrees). The table shows the two pitches and update rates used for comparison; concrete and metal share one descriptor and one run."
+    },
+    "displacement_metres": {
+      "columns": ["floor material", "input pitch degrees", "upright 120 Hz", "upright 480 Hz", "along input 120 Hz", "along input 480 Hz"],
+      "rows": [
+        ["wood", 0, 7.20541, 4.89296, 2.07918, 1.32010],
+        ["wood", -30, 6.94964, 6.69153, 5.86042, 4.13311],
+        ["concrete or metal", 0, 15.27696, 11.90285, 2.09921, 1.06418],
+        ["concrete or metal", -30, 11.97973, 14.72496, 9.02467, 7.63052],
+        ["unchanged example NIF material", 0, 8.55771, 9.70383, 2.52683, 1.85891],
+        ["unchanged example NIF material", -30, 8.47851, 8.14741, 7.00180, 4.28633]
+      ]
+    }
   },
   "flight_before_first_contact": {
     "continuous_ballistic_equivalent_metres": "p(t) = p0 + 30*u*t + (0,0,-13.75*t*t)",
