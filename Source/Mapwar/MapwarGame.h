@@ -113,6 +113,7 @@ class AMapwarController : public APlayerController {
     friend class FCheckApartment;
     friend class FCheckSabotageFactory;
     friend class FCheckFountainGarden;
+    friend class FMeasureGardenWater;
     friend class FMapwarBatteryTest;
     friend class FMapwarBatteryPair;
     friend class FMapwarSabotagePair;

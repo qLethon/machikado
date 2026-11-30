@@ -78,6 +78,14 @@ UTexture2D* CreateFilteredHudTexture(FImage& Image) {
     return Texture;
 }
 namespace {
+void ConfigureGardenReflections(ACameraActor* Camera, district::MapKind MapKind) {
+    if (!Camera) return;
+    auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
+    // The procedural garden meshes have no baked Lumen cards for off-screen mirror hits.
+    Post.bOverride_LumenRayLightingMode = MapKind == district::MapKind::FountainGarden;
+    Post.LumenRayLightingMode = ELumenRayLightingModeOverride::HitLightingForReflections;
+}
+
 bool ReadPreparedDistrict(const FString& Path,const FSHAHash& Key,const district::Mesh& Geometry,
                           int Width,bool Measured,district::PreparedDistrict& Prepared) {
     TArray<uint8> File;
@@ -696,6 +704,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     PinService.districts.installed(*NewFolder);
     PreferredMapMode=preferred;
     Game = std::move(Candidate);
+    ConfigureGardenReflections(DistrictCamera, Game.mapKind);
     Game.setLoadout(Room.LocalLoadout());
     Game.onElimination=[this](const district::Round& source,const district::Elimination& e) {
         if (&source==&Game)
@@ -813,6 +822,7 @@ bool AMapwarController::BuildScene() {
     HandMarker->SetFirstPerson();
     HandMarker->SetActorHiddenInGame(true);
     DistrictCamera = W->SpawnActor<ACameraActor>();
+    ConfigureGardenReflections(DistrictCamera, Game.mapKind);
     DistrictCamera->GetCameraComponent()->FieldOfView = 90;
     DistrictCamera->GetCameraComponent()->SetEnableFirstPersonScale(true);
     DistrictCamera->GetCameraComponent()->SetFirstPersonScale(.72f);

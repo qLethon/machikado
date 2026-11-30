@@ -666,28 +666,122 @@ def prepare_river_water():
         raise RuntimeError("Could not save the river water material")
 
 
-def prepare_garden_water(jets=False):
-    name = "M_GardenJets" if jets else "M_GardenWater"
-    library, edit = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
-    path = "/Game/Generated/" + name
-    if library.does_asset_exist(path):
-        mat = library.load_asset(path)
-        if library.get_metadata_tag(mat, "MapwarGardenWater") == "1":
-            return
-        edit.delete_all_material_expressions(mat)
-    else:
-        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-            name, "/Game/Generated", unreal.Material, unreal.MaterialFactoryNew())
+def configure_garden_pool(mat, edit):
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
+    mat.set_editor_property("refraction_method", unreal.RefractionMode.RM_PIXEL_NORMAL_OFFSET)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("tangent_space_normal", True)
+    prop = unreal.MaterialProperty
+
+    def scalar(value, x, y):
+        node = edit.create_material_expression(mat, unreal.MaterialExpressionConstant, x, y)
+        node.set_editor_property("r", value)
+        return node
+
+    def colour(rgb, x, y):
+        node = edit.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, x, y)
+        node.set_editor_property("constant", unreal.LinearColor(*rgb))
+        return node
+
+    def bind(node, target, pin):
+        if not edit.connect_material_expressions(node, "", target, pin):
+            raise RuntimeError(f"Could not bind garden pool input {pin}")
+
+    def surface(node, pin):
+        if not edit.connect_material_property(node, "", pin):
+            raise RuntimeError(f"Could not bind garden pool property {pin}")
+
+    # Dielectric F0 = ((1.333 - 1) / (1.333 + 1))^2; UE Specular = F0 / .08.
+    # Opacity blends the lit top surface with volume transport in Single Layer Water.
+    black = colour((0., 0., 0.), -280, -530)
+    surface(black, prop.MP_BASE_COLOR)
+    surface(black, prop.MP_EMISSIVE_COLOR)
+    surface(scalar(.255, -280, -420), prop.MP_SPECULAR)
+    surface(scalar(.045, -280, -330), prop.MP_ROUGHNESS)
+    surface(scalar(0., -280, -240), prop.MP_OPACITY)
+    # On a flat, shallow pool, the scene-colour offset follows the small
+    # ripple slopes. A constant screen offset would project distant banks and
+    # duplicate floating lilies onto the bed, especially in the aerial view.
+    surface(scalar(1.11, -280, -150), prop.MP_REFRACTION)
+
+    uv = edit.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -880, 20)
+    time = edit.create_material_expression(mat, unreal.MaterialExpressionTime, -880, 140)
+    def animated(name, output, code, y):
+        node = edit.create_material_expression(mat, unreal.MaterialExpressionCustom, -570, y)
+        node.set_editor_property("description", name)
+        node.set_editor_property("output_type", output)
+        inputs = []
+        for label in ("Metres", "Seconds"):
+            entry = unreal.CustomInput()
+            entry.set_editor_property("input_name", label)
+            inputs.append(entry)
+        node.set_editor_property("inputs", inputs)
+        node.set_editor_property("code", code)
+        bind(uv, node, "Metres")
+        bind(time, node, "Seconds")
+        return node
+
+    normal = animated("Capillary waves and fountain impacts", unreal.CustomMaterialOutputType.CMOT_FLOAT3, """
+        float2 p = Metres;
+        float2 q = p + .14 * float2(sin(p.y * .66 + Seconds * .21), sin(p.x * .81 - Seconds * .19));
+        float3 phase = float3(dot(q, float2(2.9, 1.4)) - Seconds * 1.4,
+                              dot(q, float2(-3.1, 5.6)) - Seconds * 1.9,
+                              dot(q, float2(8.8, 9.1)) + Seconds * 2.8);
+        float3 wave = cos(phase) * saturate(1.0 - fwidth(phase) / 3.14159);
+        float2 slope = wave.x * float2(.010, .005) + wave.y * float2(-.004, .007)
+                     + wave.z * float2(.002, .002);
+
+        // Fold the basin into eight sectors to locate the nearest actual jet.
+        // Only its lower bowl has impacts at radii 1.92 and 2.30 m.
+        float2 centre = p - float2(0, -3);
+        if (dot(centre, centre) < 7.0)
+        {
+            float theta = floor((atan2(centre.y, centre.x) + 3.14159) / .785398) * .785398
+                        - 3.14159 + .392699;
+            float2 ray = float2(cos(theta), sin(theta));
+            [unroll] for (int i = 0; i < 2; ++i)
+            {
+                float2 delta = centre - ray * (1.92 + .38 * i);
+                float radius = length(delta);
+                float ring = 21.0 * radius - Seconds * 5.6 + i * 1.9;
+                float envelope = 1.0 - smoothstep(.12, .67, radius);
+                slope += delta / max(radius, .035) * (.038 * envelope * cos(ring)
+                       * saturate(1.0 - fwidth(ring) / 3.14159));
+            }
+        }
+        return normalize(float3(-slope, 1.0));
+    """, -90)
+    surface(normal, prop.MP_NORMAL)
+
+    # Coefficients are per centimetre. Shallow tile remains visible while a
+    # longer optical path absorbs more red light. The scene supplies the reflection.
+    volume = edit.create_material_expression(mat, unreal.MaterialExpressionSingleLayerWaterMaterialOutput, -45, 390)
+    bind(colour((.00032, .00066, .00072), -335, 290), volume, "ScatteringCoefficients")
+    bind(colour((.0090, .0035, .0019), -335, 405), volume, "AbsorptionCoefficients")
+    bind(scalar(.08, -335, 525), volume, "PhaseG")
+    caustic = animated("Rippled light on the pool bed", unreal.CustomMaterialOutputType.CMOT_FLOAT1, """
+        float2 q = Metres + .15 * sin(Metres.yx * 2.4 + Seconds * float2(.62, -.45));
+        float2 phase = float2(dot(q, float2(11, 3)) - Seconds * 1.0,
+                              dot(q, float2(-4, 12)) + Seconds * .78);
+        float band = abs(sin(phase.x) + .84 * sin(phase.y));
+        float lines = (1.0 - smoothstep(.06, .25, band))
+                    * saturate(1.0 - max(fwidth(phase.x), fwidth(phase.y)) / 2.5);
+        return .99 + .18 * lines;
+    """, 630)
+    bind(caustic, volume, "ColorScaleBehindWater")
+
+
+def configure_garden_jets(mat, edit):
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    mat.set_editor_property("two_sided", not jets)
+    mat.set_editor_property("two_sided", False)
     shade = edit.create_material_expression(mat, unreal.MaterialExpressionCustom)
     shade.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
     sources = [("Metres", unreal.MaterialExpressionTextureCoordinate),
                ("Seconds", unreal.MaterialExpressionTime), ("ViewDir", unreal.MaterialExpressionCameraVectorWS),
-               ("SunDir", unreal.MaterialExpressionSkyAtmosphereLightDirection)]
-    if jets:
-        sources.append(("SurfaceNormal", unreal.MaterialExpressionPixelNormalWS))
+               ("SunDir", unreal.MaterialExpressionSkyAtmosphereLightDirection),
+               ("SurfaceNormal", unreal.MaterialExpressionPixelNormalWS)]
     inputs = []
     for key, _ in sources:
         entry = unreal.CustomInput()
@@ -697,54 +791,52 @@ def prepare_garden_water(jets=False):
     for key, expression in sources:
         source = edit.create_material_expression(mat, expression)
         if not edit.connect_material_expressions(source, "", shade, key):
-            raise RuntimeError(f"Could not bind {name} input {key}")
-    if jets:
-        # UV.y is height in metres. Moving streaks follow the falling sheet at
-        # a constant world speed on each curved spout, in front of the stone.
-        code = """
-            float3 N = normalize(SurfaceNormal);
-            float3 V = normalize(ViewDir);
-            float3 H = normalize(V + normalize(SunDir));
-            float rim = pow(1.0 - saturate(abs(dot(N,V))), 2.0);
-            float phase = Metres.y*19.0 + Seconds*11.0 + 2.6*sin(Metres.x*3.4);
-            float crest = smoothstep(.48,.97,sin(phase)) * saturate(1.0-fwidth(phase)/3.14);
-            float glint = pow(saturate(dot(N,H)), 24.0);
-            float3 light = lerp(float3(650,2900,3300),float3(5100,7400,7600),rim);
-            light += float3(4600,5000,4900)*(glint + crest*(.25+.45*rim));
-            return float4(light, saturate(.28 + .29*rim + .18*crest + .18*glint));
-        """
-    else:
-        # Colour is in the same daylight exposure as the district. Retain the
-        # tile bed through the face-on surface, then increase sky reflection
-        # towards grazing angles. Width filtering prevents distant sparkle.
-        code = """
-            float2 p = Metres;
-            float2 bend = float2(sin(p.y*1.3+Seconds*.37), sin(p.x*1.1-Seconds*.41));
-            float2 q = p + .18*bend;
-            float2 phase = float2(dot(q,float2(4.2,5.1))+Seconds*1.18,
-                                  dot(q,float2(-6.4,2.2))-Seconds*1.39);
-            float2 wave = cos(phase)*saturate(1.0-fwidth(phase)/3.14);
-            float2 gradient = wave.x*float2(.026,.032) + wave.y*float2(-.035,.012);
-            float3 N = normalize(float3(-gradient,1.0));
-            float3 V = normalize(ViewDir);
-            float grazing = pow(1.0-saturate(abs(dot(N,V))),2.6);
-            float specular = pow(saturate(dot(N,normalize(V+normalize(SunDir)))),96.0);
-            float2 fine = 2.2*phase + float2(1.1*wave.y,-1.3*wave.x);
-            float filaments = abs(sin(fine.x) + .87*sin(fine.y));
-            float caustic = (1.0-smoothstep(.045,.19,filaments))*saturate(1.0-max(fwidth(fine.x),fwidth(fine.y))/2.4);
-            float3 colour = lerp(float3(130,2200,2360),float3(1820,3950,4880),grazing);
-            colour += caustic*float3(1500,2350,1950) + specular*float3(7300,6500,4500);
-            return float4(colour, saturate(.29 + .37*grazing + .10*caustic + .16*specular));
-        """
+            raise RuntimeError(f"Could not bind garden jet input {key}")
+    # UV.y is height in metres. Moving streaks follow the falling sheet at
+    # a constant world speed on each curved spout, in front of the stone.
+    code = """
+        float3 N = normalize(SurfaceNormal);
+        float3 V = normalize(ViewDir);
+        float3 H = normalize(V + normalize(SunDir));
+        float rim = pow(1.0 - saturate(abs(dot(N,V))), 2.0);
+        float phase = Metres.y*19.0 + Seconds*11.0 + 2.6*sin(Metres.x*3.4);
+        float crest = smoothstep(.48,.97,sin(phase)) * saturate(1.0-fwidth(phase)/3.14);
+        float glint = pow(saturate(dot(N,H)), 24.0);
+        float3 light = lerp(float3(650,2900,3300),float3(5100,7400,7600),rim);
+        light += float3(4600,5000,4900)*(glint + crest*(.25+.45*rim));
+        return float4(light, saturate(.28 + .29*rim + .18*crest + .18*glint));
+    """
     shade.set_editor_property("code", code)
     for channels, prop in [("rgb", unreal.MaterialProperty.MP_EMISSIVE_COLOR), ("a", unreal.MaterialProperty.MP_OPACITY)]:
         mask = edit.create_material_expression(mat, unreal.MaterialExpressionComponentMask)
         for channel in "rgba":
             mask.set_editor_property(channel, channel in channels)
         if not (edit.connect_material_expressions(shade, "", mask, "") and edit.connect_material_property(mask, "", prop)):
-            raise RuntimeError(f"Could not bind {name} output {channels}")
+            raise RuntimeError(f"Could not bind garden jet output {channels}")
+
+
+def prepare_garden_water(jets=False):
+    name = "M_GardenJets" if jets else "M_GardenWater"
+    library, edit = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
+    version = "1" if jets else "5"
+    path = "/Game/Generated/" + name
+    if library.does_asset_exist(path):
+        mat = library.load_asset(path)
+        if library.get_metadata_tag(mat, "MapwarGardenWater") == version:
+            return
+        # Snapshot the graph before deleting nodes; the UE 5.8 bulk removal
+        # mutates its own iterator and can leave old output pins behind.
+        for expression in edit.get_material_expressions(mat):
+            edit.delete_material_expression(mat, expression)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            name, "/Game/Generated", unreal.Material, unreal.MaterialFactoryNew())
+    if jets:
+        configure_garden_jets(mat, edit)
+    else:
+        configure_garden_pool(mat, edit)
     edit.recompile_material(mat)
-    library.set_metadata_tag(mat, "MapwarGardenWater", "1")
+    library.set_metadata_tag(mat, "MapwarGardenWater", version)
     if not library.save_loaded_asset(mat):
         raise RuntimeError("Could not save " + name)
 
