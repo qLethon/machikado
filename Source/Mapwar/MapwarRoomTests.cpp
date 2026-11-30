@@ -8,6 +8,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -521,6 +522,41 @@ public:
             SelectedEntry=true;
             return false;
         }
+        const auto localOption=Host ? menu::GraphicsOption::CloudShadow : menu::GraphicsOption::AntiAliasing;
+        const auto localQuality=Host ? menu::GraphicsQuality::Low : menu::GraphicsQuality::High;
+        if (Step==1 && R.Stage==ERoomStage::Lobby && GraphicsStep<5) {
+            if (G.screen!=district::Screen::Map) return false;
+            switch (GraphicsStep++) {
+            case 0: OriginalGraphics=PC->DisplaySettings.graphics;Tap(PC,EKeys::O);break;
+            case 1:
+                if (!PC->MouseSettings.opened) return Fail(TEXT("Room settings did not open"));
+                Tap(PC,EKeys::G);break;
+            case 2: {
+                if (!PC->MouseSettings.graphicsOpen) return Fail(TEXT("Room graphics page did not open"));
+                PC->PlayedFeedback.Reset();PC->PlayedFeedbackPitch.Reset();
+                const auto button=menu::graphicsButton(localOption,localQuality);
+                PC->GraphicsMenuInput(button.x+button.w*.5f,button.y+button.h*.5f,true);
+                break;
+            }
+            case 3:
+                if (PC->DisplaySettings.saveFailed || !PC->PlayedFeedback.Contains(gameaudio::UiConfirm))
+                    return Fail(TEXT("Saving the room graphics selection did not play its confirmation"));
+                Tap(PC,EKeys::Escape);break;
+            case 4: Tap(PC,EKeys::Escape);break;
+            }
+            return false;
+        }
+        if (R.Stage==ERoomStage::Playing && GraphicsStep==5) {
+            auto expected=OriginalGraphics;
+            expected[int(localOption)]=localQuality;
+            const TCHAR* cvar=Host ? TEXT("r.VolumetricCloud.ShadowMap.MaxResolution") : TEXT("r.TSR.History.ScreenPercentage");
+            if (PC->DisplaySettings.graphics!=expected || IConsoleManager::Get().FindConsoleVariable(cvar)->GetInt()!=(Host ? 256 : 200))
+                return Fail(TEXT("Room synchronization replaced the local graphics selection"));
+            Test->AddInfo(Host ? TEXT("Host retained its local cloud-shadow setting after sync") :
+                                  TEXT("Guest retained its local anti-aliasing setting after sync"));
+            PC->DisplaySettings.setGraphics(localOption,OriginalGraphics[int(localOption)]);
+            ++GraphicsStep;
+        }
         if (Host) {
             if (Step==0 && R.Stage!=ERoomStage::Offline) { Step=1; }
             else if (Step==1 && R.Stage==ERoomStage::Lobby) {
@@ -919,6 +955,8 @@ private:
     bool SawCrouch=false, SawStandAgain=false, ControlReleased=false, SentControlsDone=false;
     FString Dir;
     int Step=0,ChoiceStep=0;
+    int GraphicsStep=0;
+    std::array<menu::GraphicsQuality,int(menu::GraphicsOption::Count)> OriginalGraphics{};
     enum class ERestartJump { Spawn, RecallGun, RecallMelee, Equipment, Takeoff, Peak };
     ERestartJump JumpPhase=ERestartJump::Spawn;
     FKey ReleaseKey;

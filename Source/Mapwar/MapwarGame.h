@@ -157,6 +157,7 @@ class AMapwarController : public APlayerController {
     bool TriggerHeld = false;
     bool ReadTrigger();
     bool BindingMenuInput(float X,float Y,bool Click);
+    bool GraphicsMenuInput(float X,float Y,bool Click);
     int WeaponKey() const;
     TOptional<FString> PendingPinDistrict;
     FString DistrictFingerprint;

@@ -1825,7 +1825,7 @@ void AMapwarController::PlayerTick(float Dt) {
         prompt ? menu::quitPrompt : menu::quitButton(AtMap,worldMapOpen);
     const bool freeMenu=LobbyPanel==menu::LobbyPanel::None;
     const bool SettingsInput = freeMenu && (AtStart || RootMap || Before == Screen::Pause) && LoadError.IsEmpty() && DistrictCamera &&
-        (BindingMenuInput(MX,MY,Click) ||
+        (GraphicsMenuInput(MX,MY,Click) || BindingMenuInput(MX,MY,Click) ||
          (MouseSettings.opened && DisplaySettings.input(MX,MY,Click,WasInputKeyJustPressed(EKeys::B),
              WasInputKeyJustPressed(EKeys::F),WasInputKeyJustPressed(EKeys::V))) ||
          MouseSettings.input(SettingsButton, MX, MY, Click,
@@ -2081,7 +2081,9 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
     }
     if (PC->MouseSettings.opened) {
         DrawRect(Ink, 0, 0, W, H);
-        if (PC->Bindings.Open) UI.bindings(PC->Bindings); else UI.settings(PC->MouseSettings,PC->DisplaySettings,GameVersionLabel(),&PC->Bindings);
+        if (PC->Bindings.Open) UI.bindings(PC->Bindings);
+        else if (PC->MouseSettings.graphicsOpen) UI.graphics(PC->MouseSettings,PC->DisplaySettings);
+        else UI.settings(PC->MouseSettings,PC->DisplaySettings,GameVersionLabel(),&PC->Bindings);
         return;
     }
     if (G.screen == Screen::Start) {

@@ -100,6 +100,8 @@ E menuEvent(const Snapshot& a,const Snapshot& b) {
     if (a.profile!=b.profile) return b.profile ? E::Select : E::Back;
     if (a.equipment!=b.equipment) return b.equipment ? E::Select : E::Back;
     if (a.bindings!=b.bindings) return b.bindings ? E::Select : E::Back;
+    if (a.graphics!=b.graphics) return b.graphics ? E::Select : E::Back;
+    if (b.graphics && (a.graphicsScreen!=b.graphicsScreen || a.graphicsRow!=b.graphicsRow)) return E::Select;
     if (a.settings!=b.settings) return b.settings ? E::Select : E::Back;
     if (b.bindings && b.listening!=a.listening) return b.listening ? E::Select : E::Back;
     if (b.bindings && b.selectedBinding!=a.selectedBinding) return E::Select;
@@ -179,6 +181,7 @@ gameaudio::Effect Tracker::observe(const AMapwarController& pc,float dt) {
     if (state.settings) {
         state.dragging=mouse.dragging;state.hold=mouse.holdRifleScope;state.sensitivity=mouse.percent;state.settingsFailed=mouse.saveFailed;
         state.displayRevision=pc.DisplaySettings.feedbackRevision;state.displayFailed=pc.DisplaySettings.saveFailed;
+        state.graphics=mouse.graphicsOpen;state.graphicsScreen=mouse.graphicsScreen;state.graphicsRow=mouse.graphicsRow;
         state.bindings=pc.Bindings.Open;state.listening=pc.Bindings.Listening;state.selectedBinding=pc.Bindings.Selected;
         state.bindingRevision=pc.Bindings.FeedbackRevision;state.bindingResult=pc.Bindings.Result;
     }

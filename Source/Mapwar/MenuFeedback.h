@@ -17,6 +17,8 @@ struct Snapshot {
     ERoomStage stage=ERoomStage::Offline;
     menu::LobbyPanel panel=menu::LobbyPanel::None;
     bool settings=false,bindings=false,listening=false,hold=false,dragging=false,settingsFailed=false;
+    bool graphics=false,graphicsScreen=false;
+    int graphicsRow=0;
     bool displayFailed=false;
     uint32 displayRevision=0;
     int sensitivity=100,selectedBinding=0;

@@ -4,24 +4,68 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 
 class FReviewVisualSettings final : public IAutomationLatentCommand {
+    using Option=menu::GraphicsOption;
+    using Quality=menu::GraphicsQuality;
+    using Choices=std::array<Quality,int(Option::Count)>;
     AMapwarController& PC;
     FAutomationTestBase& Test;
     FString Folder;
+    FString UserSettingsFile;
     double Next=0;
     int Step=0;
+    Choices OriginalChoices{};
+    const Choices Mixed{Quality::Low,Quality::High,Quality::Low,Quality::Low};
+    bool OriginalVsync=false;
+    float OriginalFrameLimit=0,OriginalRuntimeLimit=0;
+    FIntPoint OriginalResolution{},NewResolution{};
+    int ResolutionDirection=0;
+    double ResizeDeadline=0;
 
     void SettingsClick(menu::Rect r) {
         PC.MouseSettings.input(menu::settingsStart,r.x+r.w*.5f,r.y+r.h*.5f,true,false,false,false,false,0);
     }
     void BindingClick(menu::Rect r) {PC.BindingMenuInput(r.x+r.w*.5f,r.y+r.h*.5f,true);}
+    void GraphicsClick(menu::Rect r) {
+        Test.TestTrue(TEXT("Graphics menu consumes its visible control"),
+            PC.GraphicsMenuInput(r.x+r.w*.5f,r.y+r.h*.5f,true));
+    }
+    void CheckQuality(const Choices& expected) {
+        Test.TestTrue(TEXT("Each quality row keeps its own selection"),PC.DisplaySettings.graphics==expected);
+        std::array<int,int(Option::Count)> checks{};
+        bool checkedWrongOption=false;
+        menu::Canvas ui{[](menu::Rect,menu::Ink){},[](float,float,float,const char*,menu::Ink){},-1,-1};
+        ui.glyph=[&](menu::Rect r,menu::Glyph glyph,menu::Ink) {
+            if (glyph!=menu::Glyph::Check) return;
+            for (int i=0;i<int(expected.size());++i) {
+                for (auto choice:{Quality::Auto,Quality::Low,Quality::High}) {
+                    if (menu::graphicsButton(Option(i),choice).contains(r.x+r.w*.5f,r.y+r.h*.5f)) {
+                        ++checks[i];
+                        checkedWrongOption|=choice!=expected[i];
+                    }
+                }
+            }
+        };
+        ui.graphics(PC.MouseSettings,PC.DisplaySettings);
+        Test.TestFalse(TEXT("Unselected quality options have no check mark"),checkedWrongOption);
+        for (int count:checks) Test.TestEqual(TEXT("Each quality row shows one check mark"),count,1);
+    }
+    bool ViewportReady(FIntPoint requested) const {
+        const FIntPoint actual=GEngine->GameViewport->Viewport->GetSizeXY();
+        if (actual!=requested && FPlatformTime::Seconds()<ResizeDeadline) return false;
+        Test.TestEqual(FString::Printf(TEXT("Active viewport %dx%d after choosing %dx%d"),actual.X,actual.Y,requested.X,requested.Y),actual,requested);
+        return true;
+    }
     void Press(FKey key) {
         for (auto event:{IE_Pressed,IE_Released})
             PC.InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
@@ -77,7 +121,10 @@ public:
         Next=FPlatformTime::Seconds()+.18;
         constexpr auto move=EPlayAction::Forward,weapon=EPlayAction::Weapon4;
         switch (Step++) {
-        case 0:
+        case 0: {
+            const auto* branch=GConfig->FindBranch(*GGameUserSettingsIni,GGameUserSettingsIni);
+            if (!Test.TestNotNull(TEXT("Engine user-settings branch exists"),branch)) return true;
+            UserSettingsFile=branch->IniPath;
             Folder=FPaths::ProjectSavedDir()/TEXT("Automation")/FGuid::NewGuid().ToString();
             IFileManager::Get().MakeDirectory(*Folder,true);
             PC.Game.screen=district::Screen::Start;
@@ -87,6 +134,7 @@ public:
             SettingsClick(menu::settingsStart);SettingsClick(menu::rifleToggle);
             Test.TestTrue(TEXT("Settings opens from its title control"),PC.MouseSettings.opened);
             CheckScope(false);break;
+        }
         case 1: Screenshot(TEXT("Settings-Toggle"));break;
         case 2: SettingsClick(menu::rifleHold);CheckScope(true);break;
         case 3: Screenshot(TEXT("Settings-Hold"));break;
@@ -121,11 +169,121 @@ public:
                 !PC.Bindings.Key(weapon).IsValid() && !saved.Key(weapon).IsValid() && saved.Key(move)==EKeys::Four);
             BindingClick(menu::backBindings);
             Test.TestTrue(TEXT("Back closes the action list and retains its parent settings"),!PC.Bindings.Open && PC.MouseSettings.opened);
+            OriginalChoices=PC.DisplaySettings.graphics;
+            GraphicsClick(menu::openGraphics);
+            Test.TestTrue(TEXT("Graphics opens on the quality tab"),PC.MouseSettings.graphicsOpen && !PC.MouseSettings.graphicsScreen);
+            CheckQuality(OriginalChoices);
+            break;
+        }
+        case 11: Screenshot(TEXT("Graphics-Quality"));break;
+        case 12:
+            GraphicsClick(menu::graphicsButton(Option::IndirectLight,Quality::Low));
+            GraphicsClick(menu::graphicsButton(Option::Reflections,Quality::High));
+            GraphicsClick(menu::graphicsButton(Option::CloudShadow,Quality::Low));
+            GraphicsClick(menu::graphicsButton(Option::AntiAliasing,Quality::Auto));
+            Press(EKeys::Four);
+            break;
+        case 13:
+            PC.PlayedFeedback.Reset();PC.PlayedFeedbackPitch.Reset();
+            Press(EKeys::Right);break;
+        case 14: {
+            CheckQuality(Mixed);
+            Test.TestTrue(TEXT("Applying a graphics option plays the confirmation sound"),
+                PC.PlayedFeedback.Contains(gameaudio::UiConfirm));
+            const auto value=[](const TCHAR* name){return IConsoleManager::Get().FindConsoleVariable(name)->GetInt();};
+            Test.TestTrue(TEXT("The quality controls apply independent GI, reflection, cloud and AA choices"),
+                value(TEXT("r.Lumen.DiffuseIndirect.Allow"))==0 && value(TEXT("r.Lumen.Reflections.Allow"))==1 &&
+                value(TEXT("r.VolumetricCloud.ShadowMap.MaxResolution"))==256 && value(TEXT("r.TSR.History.ScreenPercentage"))==100);
+            if (FParse::Param(FCommandLine::Get(),TEXT("noraytracing")))
+                Test.TestEqual(TEXT("With GI and hardware RT off the reflection selection reports its fallback"),
+                    PC.DisplaySettings.graphicsValue(Option::Reflections),FString(TEXT("画面内")));
+            menu::DisplaySettings loaded;loaded.load();
+            Test.TestTrue(TEXT("A fresh settings object restores the chosen mix"),loaded.graphics==Mixed && !PC.DisplaySettings.saveFailed);
+            FConfigFile disk;disk.Read(UserSettingsFile);
+            const TCHAR* keys[]{TEXT("IndirectLight"),TEXT("Reflections"),TEXT("CloudShadow"),TEXT("AntiAliasing")};
+            for (int i=0;i<int(UE_ARRAY_COUNT(keys));++i) {
+                FString saved;
+                Test.TestTrue(FString::Printf(TEXT("%s is saved to the user file"),keys[i]),
+                    disk.GetValue(TEXT("Mapwar.Display"),keys[i],saved) && saved==(Mixed[i]==Quality::Low ? TEXT("Low") : TEXT("High")));
+            }
+            Screenshot(TEXT("Graphics-Mixed"));
+            break;
+        }
+        case 15:
+            GraphicsClick(menu::graphicsButton(Option::CloudShadow,Quality::Auto));
+            { Choices expected=Mixed;expected[int(Option::CloudShadow)]=Quality::Auto;CheckQuality(expected); }
+            Press(EKeys::Tab);
+            break;
+        case 16: {
+            Test.TestTrue(TEXT("Tab opens the screen settings"),PC.MouseSettings.graphicsOpen && PC.MouseSettings.graphicsScreen);
+            auto& display=PC.DisplaySettings;
+            OriginalVsync=display.vsyncEnabled();
+            GraphicsClick(menu::vsyncButton(!OriginalVsync));
+            auto* vsync=IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"));
+            Test.TestTrue(TEXT("Clicking vertical sync updates the renderer"),display.vsyncEnabled()!=OriginalVsync && (vsync->GetInt()!=0)!=OriginalVsync);
+            auto* native=GEngine->GetGameUserSettings();
+            native->LoadSettings(true);
+            FConfigFile disk;disk.Read(UserSettingsFile);
+            bool saved=false; // UE can omit false, the engine default.
+            disk.GetValue(*native->GetClass()->GetPathName(),TEXT("bUseVSync"),saved);
+            Test.TestTrue(TEXT("The user file and reloaded settings retain vertical sync"),
+                saved!=OriginalVsync && native->IsVSyncEnabled()==saved && !display.saveFailed);
+            OriginalFrameLimit=display.frameLimit();OriginalRuntimeLimit=GEngine->GetMaxFPS();
+            Screenshot(TEXT("Graphics-Screen"));
+            Press(EKeys::Four);Press(EKeys::Right);
+            break;
+        }
+        case 17:
+            Test.TestTrue(TEXT("Keyboard navigation selects the FPS row and changes the active cap"),
+                PC.MouseSettings.graphicsRow==3 && PC.DisplaySettings.frameLimit()!=OriginalFrameLimit &&
+                PC.DisplaySettings.frameLimit()==GEngine->GetMaxFPS());
+            Press(EKeys::Left);break;
+        case 18: {
+            auto& display=PC.DisplaySettings;
+            Test.TestEqual(TEXT("The opposite arrow restores the previous cap"),display.frameLimit(),OriginalFrameLimit);
+            GEngine->SetMaxFPS(OriginalRuntimeLimit);
+            GraphicsClick(menu::vsyncButton(OriginalVsync));
+            OriginalResolution=GEngine->GameViewport->Viewport->GetSizeXY();
+            ResolutionDirection=display.desktopResolution() ? -1 : 1;
+            GraphicsClick(ResolutionDirection>0 ? menu::largerResolution : menu::smallerResolution);
+            NewResolution=display.displayResolution();
+            Test.TestTrue(TEXT("The resolution arrow selects a different size"),NewResolution!=OriginalResolution && !display.saveFailed);
+            ResizeDeadline=FPlatformTime::Seconds()+3.;
+            break;
+        }
+        case 19: {
+            if (!ViewportReady(NewResolution)) {--Step;break;}
+            auto* native=GEngine->GetGameUserSettings();
+            native->LoadSettings(true);
+            Test.TestEqual(TEXT("The selected resolution survives reloading settings"),native->GetScreenResolution(),NewResolution);
+            FConfigFile disk;disk.Read(UserSettingsFile);
+            const FString section=native->GetClass()->GetPathName();
+            FIntPoint saved=FIntPoint::ZeroValue;
+            Test.TestTrue(TEXT("The user file contains the applied resolution"),disk.GetValue(*section,TEXT("ResolutionSizeX"),saved.X) &&
+                disk.GetValue(*section,TEXT("ResolutionSizeY"),saved.Y) && saved==NewResolution && !PC.DisplaySettings.saveFailed);
+            GraphicsClick(ResolutionDirection>0 ? menu::smallerResolution : menu::largerResolution);
+            ResizeDeadline=FPlatformTime::Seconds()+3.;
+            break;
+        }
+        case 20:
+            if (!ViewportReady(OriginalResolution)) {--Step;break;}
+            GraphicsClick(menu::graphicsTab(false));
+            Test.TestFalse(TEXT("Clicking the quality tab returns to the four quality rows"),PC.MouseSettings.graphicsScreen);
+            for (int i=0;i<int(OriginalChoices.size());++i)
+                GraphicsClick(menu::graphicsButton(Option(i),OriginalChoices[i]));
+            CheckQuality(OriginalChoices);
+            Press(EKeys::Escape);break;
+        case 21:
+            Test.TestTrue(TEXT("Escape from graphics returns to its parent"),PC.MouseSettings.opened && !PC.MouseSettings.graphicsOpen);
+            Press(EKeys::G);break;
+        case 22:
+            Test.TestTrue(TEXT("G reopens the graphics page from settings"),PC.MouseSettings.graphicsOpen);
+            GraphicsClick(menu::backGraphics);
+            Test.TestTrue(TEXT("The graphics back button returns to settings"),PC.MouseSettings.opened && !PC.MouseSettings.graphicsOpen);
             SettingsClick(menu::closeSettings);
             Test.TestFalse(TEXT("Back from settings closes the overlay"),PC.MouseSettings.opened);
             PC.ApplyProfile();
             return true;
-        }
         }
         return false;
     }

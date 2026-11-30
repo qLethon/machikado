@@ -33,6 +33,8 @@ enum class Glyph { None,Play,Solo,Host,Join,Back,Exit,Check,Close,Settings,Equip
                    Photo,Road,Terrain,Building,Compass,Expand,Fly,Facade,ZoomIn,ZoomOut,Sun,Moon,
                    Warning,ArrowUp,ArrowDown,Crouch,LookBack,Swap,EyeClosed,Radar };
 enum class LobbyPanel { None, Rules, Character, Location, Members };
+enum class GraphicsOption { IndirectLight, Reflections, CloudShadow, AntiAliasing, Count };
+enum class GraphicsQuality { Auto, Low, High };
 
 constexpr Rect start{738,503,462,52}, worldMap{52,354,386,42};
 constexpr Rect soloEntry{80,234,360,290}, hostEntry{460,234,360,290}, joinEntry{840,234,360,290};
@@ -64,7 +66,14 @@ inline Rect characterCard(int index) { return {104.f+363.f*index,190,346,350}; }
 constexpr Rect rifleToggle{514,126,220,52}, rifleHold{746,126,234,52};
 constexpr Rect slower{514,274,42,42}, faster{938,274,42,42}, sensitivityTrack{570,274,354,42};
 constexpr Rect resetSensitivity{514,353,466,39}, closeSettings{804,650,176,44};
-constexpr Rect openBindings{300,650,300,44}, resetBindings{228,609,223,45}, backBindings{866,609,186,45};
+constexpr Rect openBindings{300,650,229,44}, openGraphics{541,650,238,44}, resetBindings{228,609,223,45}, backBindings{866,609,186,45};
+constexpr Rect backGraphics{840,643,180,44};
+inline Rect graphicsTab(bool screen) { return {screen ? 650.f : 260.f,105,370,45}; }
+inline Rect graphicsButton(GraphicsOption option,GraphicsQuality quality) {
+    return {509.f+171.f*int(quality),191.f+99.f*int(option),163,55};
+}
+constexpr Rect smallerResolution{514,192,48,48}, largerResolution{932,192,48,48};
+inline Rect vsyncButton(bool enabled) { return {enabled ? 753.f : 514.f,308,227,48}; }
 constexpr Rect clearBinding{463,609,250,45};
 constexpr Rect blurToggle{804,422,176,46};
 constexpr Rect fpsToggle{804,594,176,42};
@@ -98,20 +107,36 @@ struct MouseSettings {
     static constexpr int minimum = 25, maximum = 300, standard = 100;
     int percent = standard;
     bool opened = false, dragging = false, saveFailed = false, holdRifleScope = false;
+    bool graphicsOpen = false, graphicsScreen = false;
+    int graphicsRow = 0;
 
     float lookScale() const { return .0022f * (percent / 100.f); }
     FString filename;
     void load(const FString& file);
-    void close() { opened = dragging = false; }
+    void close() { opened = dragging = graphicsOpen = graphicsScreen = false; }
     bool input(Rect opener, float x, float y, bool click, bool down, bool openKey,
                bool backKey, bool resetKey, int direction, bool toggleScopeKey=false, bool holdScopeKey=false);
 };
 
 struct DisplaySettings {
     bool motionBlur = true, showFps = true, saveFailed = false;
+    std::array<GraphicsQuality,int(GraphicsOption::Count)> graphics{};
+    bool lowGpu=false;
     uint32 feedbackRevision=0;
+    TArray<FIntPoint> resolutionChoices;
+    bool windowedResolutionFallback=false;
     void load();
     float frameLimit() const;
+    bool setGraphics(GraphicsOption option,GraphicsQuality quality);
+    bool graphicsOverridden(GraphicsOption option) const;
+    FString graphicsValue(GraphicsOption option) const;
+    bool stepFrameLimit(int direction);
+    void refreshResolutions();
+    FIntPoint displayResolution() const;
+    bool desktopResolution() const;
+    bool stepResolution(int direction);
+    bool vsyncEnabled() const;
+    bool setVsync(bool enabled);
     bool input(float x,float y,bool click,bool toggleBlur,bool nextLimit,bool toggleFps);
 };
 
@@ -510,17 +535,34 @@ struct Canvas {
         symbol({x+4,r.y+21,17,16},on ? Glyph::Check : Glyph::Close,Ink::Background);
         if (*key) keyPicture({r.x+94,r.y+19,20,23},key);
     }
+    void settingsChoice(Rect r,bool active,const char* label,const char* key) const {
+        button(r,label,key,active ? Style::Primary : Style::Normal);
+        if(active) symbol({r.x+r.w-62,r.y+(r.h-18)*.5f,18,18},Glyph::Check,Ink::Background);
+    }
+    void displayControls(const DisplaySettings& display) const {
+        text(300,435,20,"モーションブラー",Ink::Paper);
+        settingsChoice(blurToggle,display.motionBlur,display.motionBlur ? "オン" : "オフ","B");
+        text(300,494,21,"FPS上限",Ink::Paper);
+        const float limit=display.frameLimit();
+        for(int i=0;i<int(frameLimits.size());++i) {
+            char label[16];
+            std::snprintf(label,sizeof(label),"%d",frameLimits[i]);
+            const auto r=frameLimitButton(i);const bool active=limit==frameLimits[i];
+            box(r,active ? Ink::Mint : r.contains(mouseX,mouseY) ? Ink::Teal : Ink::Panel);
+            text(r.x+13,r.y+5,17,frameLimits[i] ? label : "無制限",active ? Ink::Background : Ink::Paper);
+            if(active) symbol({r.x+r.w-25,r.y+7,17,17},Glyph::Check,Ink::Background);
+        }
+        text(300,604,21,"FPS表示",Ink::Paper);
+        settingsChoice(fpsToggle,display.showFps,display.showFps ? "オン" : "オフ","V");
+    }
+    void graphics(const MouseSettings& prefs,const DisplaySettings& display) const;
     void settings(const MouseSettings& prefs,const DisplaySettings& display,const char* version,const FMapwarBindings* controls=nullptr) const {
         box({260,24,760,680},Ink::Background);
         text(300,57,32,"設定",Ink::Paper);text(516,72,15,version,Ink::Muted);
         box({300,106,680,1},Ink::Grid);
         text(300,140,21,"スコープ操作",Ink::Paper);
-        const auto choice=[&](Rect r,bool active,const char* label,const char* key) {
-            button(r,label,key,active ? Style::Primary : Style::Normal);
-            if(active) symbol({r.x+r.w-62,r.y+(r.h-18)*.5f,18,18},Glyph::Check,Ink::Background);
-        };
-        choice(rifleToggle,!prefs.holdRifleScope,"クリックで切替","1");
-        choice(rifleHold,prefs.holdRifleScope,"押している間","2");
+        settingsChoice(rifleToggle,!prefs.holdRifleScope,"クリックで切替","1");
+        settingsChoice(rifleHold,prefs.holdRifleScope,"押している間","2");
         const char* zoom="右クリック";
         if(controls) {
             const auto key=controls->Key(EPlayAction::Zoom);
@@ -540,22 +582,13 @@ struct Canvas {
         text(570,326,13,"25%",Ink::Muted);text(937,326,13,"300%",Ink::Muted);
         button(resetSensitivity,"感度を標準（100%）に戻す","R",prefs.percent==prefs.standard ? Style::Disabled : Style::Quiet);
         box({300,410,680,1},Ink::Grid);
-        text(300,435,21,"モーションブラー",Ink::Paper);
-        choice(blurToggle,display.motionBlur,display.motionBlur ? "オン" : "オフ","B");
-        text(300,494,21,"FPS上限",Ink::Paper);
-        const float limit=display.frameLimit();
-        for(int i=0;i<int(frameLimits.size());++i) {
-            std::snprintf(label,sizeof(label),"%d",frameLimits[i]);
-            const auto r=frameLimitButton(i);const bool active=limit==frameLimits[i];
-            box(r,active ? Ink::Mint : r.contains(mouseX,mouseY) ? Ink::Teal : Ink::Panel);
-            text(r.x+13,r.y+5,17,frameLimits[i] ? label : "無制限",active ? Ink::Background : Ink::Paper);
-            if(active) symbol({r.x+r.w-25,r.y+7,17,17},Glyph::Check,Ink::Background);
-        }
-        text(300,604,21,"FPS表示",Ink::Paper);
-        choice(fpsToggle,display.showFps,display.showFps ? "オン" : "オフ","V");
-        button(openBindings,"キー割り当て","K");
+        displayControls(display);
+        action(openBindings,Glyph::Keyboard,"キー割り当て","K");
+        action(openGraphics,Glyph::Monitor,"グラフィック","G");
         action(closeSettings,Glyph::Back,"戻る","Esc",Style::Primary);
-        if(prefs.saveFailed) {symbol({618,661,20,20},Glyph::Warning,Ink::Orange);text(648,663,12,"保存できませんでした",Ink::Orange);}
+        if(prefs.saveFailed || display.saveFailed) {
+            symbol({762,69,21,21},Glyph::Warning,Ink::Orange);text(790,69,15,"保存できませんでした",Ink::Orange);
+        }
     }
     void bindings(const FMapwarBindings& keys) const {
         box({191,35,898,651},Ink::Grid);box({192,36,896,649},Ink::Background);
