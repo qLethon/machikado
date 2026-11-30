@@ -90,6 +90,7 @@ bool FNonverbalMenus::RunTest(const FString&) {
         visible(menu::worldMap,Glyph::Globe) && visible(menu::workshopLocation,Glyph::Telescope)
         && visible(menu::scanLocation,Glyph::Room) && visible(menu::expoLocation,Glyph::Expo)
         && visible(menu::apartmentLocation,Glyph::House) && visible(menu::factoryLocation,Glyph::Building)
+        && visible(menu::gardenLocation,Glyph::Fountain)
         && visible(menu::closeLocation,Glyph::Back));
     drawn.clear();
     ui.location(district::MapKind::NightWorkshop,true);

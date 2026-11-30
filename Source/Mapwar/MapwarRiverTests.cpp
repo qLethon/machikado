@@ -166,8 +166,9 @@ bool FMapwarRiverTest::RunTest(const FString&) {
                          FPaths::FileExists(FPaths::Combine(PC->DistrictFolder,TEXT("water.mesh")));
         if (!Mesh && !Kannai && !Paris) return true;
         if (!TestNotNull(TEXT("The loaded district has a river surface"),Mesh)) return false;
+        const TCHAR* waterMaterial=PC->Game.mapKind==MapKind::FountainGarden ? TEXT("M_GardenWater") : TEXT("M_RiverWater");
         TestTrue(TEXT("The water material is assigned and the surface has no solid collision"),
-                 Mesh->GetMaterial(0) && Mesh->GetMaterial(0)->GetName()==TEXT("M_RiverWater") &&
+                 Mesh->GetMaterial(0) && Mesh->GetMaterial(0)->GetName()==waterMaterial &&
                  Mesh->GetCollisionEnabled()==ECollisionEnabled::NoCollision);
         const auto* Section=Mesh->GetProcMeshSection(0);
         if (!TestNotNull(TEXT("Water was submitted to the renderer"),Section)) return false;

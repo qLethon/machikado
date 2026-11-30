@@ -119,11 +119,14 @@ inline float bodyHeight(float crouch) {
 }
 inline float eyeHeight(float crouch) { return bodyHeight(crouch) - eyeToCrown; }
 // Map messages use these values. Keep existing district IDs stable.
-enum class MapKind { City = 0, Pin = 1, NightWorkshop = 2, ScanRoom = 3, OsakaExpo = 4, Apartment = 5, Factory = 6 };
-inline bool isFixedRoom(MapKind kind) { return kind==MapKind::NightWorkshop || kind==MapKind::ScanRoom || kind==MapKind::OsakaExpo || kind==MapKind::Apartment || kind==MapKind::Factory; }
+enum class MapKind { City = 0, Pin = 1, NightWorkshop = 2, ScanRoom = 3, OsakaExpo = 4, Apartment = 5, Factory = 6, FountainGarden = 7 };
+inline constexpr std::array fixedRooms{MapKind::NightWorkshop, MapKind::ScanRoom, MapKind::OsakaExpo,
+                                      MapKind::Apartment, MapKind::Factory, MapKind::FountainGarden};
+inline bool isFixedRoom(MapKind kind) { return std::find(fixedRooms.begin(),fixedRooms.end(),kind)!=fixedRooms.end(); }
 enum class Mode { FreeForAll, Explore, CaptureBattery, Sabotage };
 inline bool teamMode(Mode mode) { return mode==Mode::CaptureBattery || mode==Mode::Sabotage; }
 inline bool supportsTeamMode(MapKind kind,Mode mode) {
+    if (kind==MapKind::FountainGarden) return teamMode(mode);
     if (mode==Mode::CaptureBattery) return kind==MapKind::Apartment || kind==MapKind::NightWorkshop;
     if (mode==Mode::Sabotage) return kind==MapKind::Factory || kind==MapKind::NightWorkshop;
     return false;
@@ -503,7 +506,7 @@ struct Round : Runner {
     bool meshFloor = false;
     MapKind mapKind = MapKind::City;
     bool nightWorkshop() const { return mapKind==MapKind::NightWorkshop; }
-    bool hasOutdoorSteps() const { return nightWorkshop() || mapKind==MapKind::OsakaExpo || mapKind==MapKind::Factory; }
+    bool hasOutdoorSteps() const { return nightWorkshop() || mapKind==MapKind::OsakaExpo || mapKind==MapKind::Factory || mapKind==MapKind::FountainGarden; }
     std::vector<JumpPad> jumpPads;
     Point chartCenter() const { return mapKind==MapKind::ScanRoom ? Point{17,-27,0} : Point{}; }
     float chartExtent() const { return mapKind==MapKind::ScanRoom || nightWorkshop() ? 50.f : worldExtent(); }
@@ -754,23 +757,27 @@ struct Round : Runner {
         return standingAt(best);
     }
     Point batteryBase(int team) const {
+        if (mapKind==MapKind::FountainGarden) return sabotageGate(team);
         if (!nightWorkshop()) return BatteryMatch::bases[team];
         const float side=team==0 ? -1.f : 1.f;
         return {side,side*35.f,0}; // Clear floor beneath each writing desk.
     }
     Point sabotageGate(int team) const {
         const float side=team==0 ? -1.f : 1.f;
+        if (mapKind==MapKind::FountainGarden) return {side*39.f,1,0};
         return nightWorkshop() ? Point{side,side*41.f,0} : Point{side*SabotageMatch::gateX,0,0};
     }
     float sabotageYaw(int team) const {
         if (nightWorkshop()) return team==0 ? .5f*pi : -.5f*pi;
         return team==0 ? 0.f : pi;
     }
-    // Standing rows behind the writing desk leave its battery and approach lane clear.
-    Point workshopTeamSpawn(int team,int slot) const {
+    Point teamGateSpawn(int team,int slot) const {
         constexpr float offsets[]{0,-4,4,-8,8};
         const float side=team==0 ? -1.f : 1.f;
         const auto gate=sabotageGate(team);
+        // The garden gates face east/west. Use the back row first, behind the dock.
+        if (mapKind==MapKind::FountainGarden)
+            return roadSpawn(gate.x+side*4.f*(1-slot/5),gate.y+offsets[slot%5]);
         return roadSpawn(gate.x+side*offsets[slot%5],gate.y+side*4.f*(slot/5));
     }
     int teamSlot(int id) const {
@@ -778,7 +785,7 @@ struct Round : Runner {
     }
     Point batterySpawn(int id) const {
         const int member=teamSlot(id);
-        if (nightWorkshop()) return workshopTeamSpawn(battery.teams[id],member);
+        if (nightWorkshop() || mapKind==MapKind::FountainGarden) return teamGateSpawn(battery.teams[id],member);
         const auto base=batteryBase(battery.teams[id]);
         const float offset=battery.teams[id]==0 ? 1.f : -1.f;
         return roadSpawn(base.x+offset*(2.f+2.f*(member%3)),base.y+2.f*(1+member/3));
@@ -786,7 +793,7 @@ struct Round : Runner {
     Point sabotageSpawn(int seat) const {
         const int side=battery.teams[seat];
         const int rank=teamSlot(seat);
-        if (nightWorkshop()) return workshopTeamSpawn(side,rank);
+        if (nightWorkshop() || mapKind==MapKind::FountainGarden) return teamGateSpawn(side,rank);
         constexpr float rows[]{1,5,-3,9,-7};
         return roadSpawn((side==0 ? -1 : 1)*(SabotageMatch::gateX-4.f*(rank/5)),rows[rank%5]);
     }
@@ -814,6 +821,7 @@ struct Round : Runner {
         }
     }
     Point scannerSpot() const {
+        if (mapKind==MapKind::FountainGarden) return {0,-3,2.7f};
         return nightWorkshop() ? Point{0,5.5f,6.5f} : Point{0,0,4.8f};
     }
     bool scannerOnFloor() const {
@@ -885,12 +893,12 @@ struct Round : Runner {
                        std::hypot(other->player.x-eye.x,other->player.y-eye.y)<2*hitRadius+1.f;
             });
         };
-        if (nightWorkshop()) {
+        if (nightWorkshop() || mapKind==MapKind::FountainGarden) {
             const int previous=battery.lastRespawn[id],team=battery.teams[id];
             const int first=previous<0 ? teamSlot(id) : (previous+1)%maxPlayers;
             for (int i=0;i<maxPlayers;++i) {
                 const int slot=(first+i)%maxPlayers;
-                const Point eye=workshopTeamSpawn(team,slot);
+                const Point eye=teamGateSpawn(team,slot);
                 if (!occupied(eye)) { battery.lastRespawn[id]=slot; return eye; }
             }
             return batterySpawn(id);
@@ -1030,6 +1038,7 @@ struct Round : Runner {
             nextBotShot = {2.4f,3.1f};
         }
         if (nightWorkshop() && !teamMode(mode) && std::hypot(player.x,player.y)>8.f) face({0,0,6.5f});
+        if (mapKind==MapKind::FountainGarden && mode==Mode::Explore) face({0,3,4.7f});
         if (mapKind==MapKind::OsakaExpo && std::hypot(player.x-mapStart.x,player.y-mapStart.y)<8.f)
             face({325,-25,16});
         if (mapKind==MapKind::ScanRoom && !jumpPads.empty()) {
@@ -1469,7 +1478,7 @@ struct Round : Runner {
             Point entry=bot.player;
             // The solo battery opponent must walk off the furniture before
             // following the floor graph. Some desk cells are walkable underneath.
-            if (batteryRoute && !nightWorkshop() && route.life!=bot.respawns && battery.lastRespawn[1]>=0) {
+            if (batteryRoute && mapKind==MapKind::Apartment && route.life!=bot.respawns && battery.lastRespawn[1]>=0) {
                 const auto& platforms=BatteryMatch::platforms[battery.teams[1]];
                 entry=platforms[battery.lastRespawn[1]/platforms[0].probes.size()].exit;
             }
@@ -1512,7 +1521,9 @@ struct Round : Runner {
         }
         // The floor graph also runs under each platform. Follow the actual stairs
         // and steer around the telescope pedestal or the factory railings on top.
-        const std::array<Point,5> path=nightWorkshop() ? std::array<Point,5>{{
+        const std::array<Point,5> path=mapKind==MapKind::FountainGarden ? std::array<Point,5>{{
+            {19*side,-3,0},{16*side,-3,0},{7*side,-3,2.7f},{3*side,-3,2.7f},spot}} :
+            nightWorkshop() ? std::array<Point,5>{{
             {4*side,27*side,0},{4*side,8.5f*side,6.5f},{5.7f*side,8*side,6.5f},
             {5.7f*side,5.5f,6.5f},spot}} : std::array<Point,5>{{
             {19*side,3.6f,0},{5.4f*side,3.6f,4.8f},{3*side,3.6f,4.8f},{0,3.6f,4.8f},spot}};
@@ -1546,9 +1557,10 @@ struct Round : Runner {
         collectPickups(players);
         if (mode==Mode::CaptureBattery) {
             auto& bot=bots[0];
-            const auto& ours=battery.cells[1];
-            const auto& theirs=battery.cells[0];
-            Point goal=batteryBase(theirs.carrier==1 ? 1 : 0);
+            const int side=battery.teams[1];
+            const auto& ours=battery.cells[side];
+            const auto& theirs=battery.cells[1-side];
+            Point goal=batteryBase(theirs.carrier==1 ? side : 1-side);
             if (ours.place==BatteryPlace::Dropped) goal=ours.drop;
             else if (ours.carrier==0) goal=player;
             else if (theirs.place==BatteryPlace::Dropped) goal=theirs.drop;

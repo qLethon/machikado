@@ -10,8 +10,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScannerBotRoutes,"Mapwar.Gameplay.ScannerBotRo
 
 bool FScannerBotRoutes::RunTest(const FString&) {
     using namespace district;
-    for (auto kind:{MapKind::NightWorkshop,MapKind::Factory}) {
-        const FString name=kind==MapKind::Factory ? TEXT("Factory") : TEXT("NightWorkshop");
+    for (auto kind:{MapKind::NightWorkshop,MapKind::Factory,MapKind::FountainGarden}) {
+        const FString name=kind==MapKind::NightWorkshop ? TEXT("NightWorkshop") :
+            kind==MapKind::Factory ? TEXT("Factory") : TEXT("FountainGarden");
         const FString folder=FPaths::ProjectContentDir()/TEXT("District")/name;
         TArray<uint8> nav,geometry;
         Mesh mesh;
@@ -37,9 +38,10 @@ bool FScannerBotRoutes::RunTest(const FString&) {
             };
             start();
             const auto& bot=game.bots[0];
-            const float from=kind==MapKind::Factory ? bot.player.x : bot.player.y;
-            for (int frame=0;frame<480;++frame) game.update(1.f/60,0,0,false);
-            const float to=kind==MapKind::Factory ? bot.player.x : bot.player.y;
+            const float from=kind==MapKind::NightWorkshop ? bot.player.y : bot.player.x;
+            const int crossingFrames=kind==MapKind::FountainGarden ? 900 : 480;
+            for (int frame=0;frame<crossingFrames;++frame) game.update(1.f/60,0,0,false);
+            const float to=kind==MapKind::NightWorkshop ? bot.player.y : bot.player.x;
             TestTrue(side+TEXT(" exits its gate and crosses midfield while the opponent stays at spawn"),
                 from*to<0 && game.sabotage.scanner==SabotageMatch::scannerPending);
 

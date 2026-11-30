@@ -10,7 +10,9 @@ namespace menu {
 inline constexpr char gameTitle[] = "街角トリガー";
 inline constexpr char apartmentName[] = "おちゃづけ・イン・ザ・ハウス";
 inline constexpr char factoryName[] = "トイキャスト工場";
+inline constexpr char gardenName[] = "泉の宮廷庭園";
 inline const char* teamArenaName(district::MapKind kind) {
+    if (kind==district::MapKind::FountainGarden) return gardenName;
     if (kind==district::MapKind::NightWorkshop) return "真夜中の天文室";
     return kind==district::MapKind::Factory ? factoryName : apartmentName;
 }
@@ -31,12 +33,12 @@ enum class Glyph { None,Play,Solo,Host,Join,Back,Exit,Check,Close,Settings,Equip
                    Trophy,Medal,Coin,Experience,Accuracy,Headshot,Skull,Keyboard,Monitor,Cursor,Blur,
                    Infinity,Save,Trash,Plus,Minus,Upload,Download,Folder,Network,Pause,Pointer,
                    Photo,Road,Terrain,Building,Compass,Expand,Fly,Facade,ZoomIn,ZoomOut,Sun,Moon,
-                   Warning,ArrowUp,ArrowDown,Crouch,LookBack,Swap,EyeClosed,Radar };
+                   Warning,ArrowUp,ArrowDown,Crouch,LookBack,Swap,EyeClosed,Radar,Fountain };
 enum class LobbyPanel { None, Rules, Character, Location, Members };
 enum class GraphicsOption { IndirectLight, Reflections, CloudShadow, AntiAliasing, Count };
 enum class GraphicsQuality { Auto, Low, High };
 
-constexpr Rect start{738,503,462,52}, worldMap{52,354,386,42};
+constexpr Rect start{738,503,462,52};
 constexpr Rect soloEntry{80,234,360,290}, hostEntry{460,234,360,290}, joinEntry{840,234,360,290};
 constexpr Rect settingsStart{1022,34,72,54}, quitStart{1110,34,90,54};
 constexpr Rect profileStart{934,34,72,54};
@@ -59,9 +61,9 @@ constexpr LobbyControls standardLobby{changeRules,changeCharacter,changeLocation
 constexpr LobbyControls teamLobby{{80,125,362,58},{459,125,362,58},{838,125,362,58},{950,61,250,44}};
 constexpr Rect redRoster{80,202,550,286}, blueRoster{650,202,550,286}, autoTeam{80,509,220,42};
 constexpr Rect closeCharacters{1042,125,134,39}, closePanel{752,187,122,39}, applyRules{406,503,468,48};
-constexpr Rect defaultLocation{52,306,386,42}, workshopLocation{52,402,386,42}, scanLocation{52,450,386,42},
-               expoLocation{52,498,386,42}, apartmentLocation{52,546,386,42}, factoryLocation{52,594,386,42},
-               closeLocation{52,646,386,40};
+constexpr Rect defaultLocation{52,304,386,39}, worldMap{52,347,386,39}, workshopLocation{52,390,386,39},
+               scanLocation{52,433,386,39}, expoLocation{52,476,386,39}, apartmentLocation{52,519,386,39},
+               factoryLocation{52,562,386,39}, gardenLocation{52,605,386,39}, closeLocation{52,650,386,40};
 inline Rect characterCard(int index) { return {104.f+363.f*index,190,346,350}; }
 constexpr Rect rifleToggle{514,126,220,52}, rifleHold{746,126,234,52};
 constexpr Rect slower{514,274,42,42}, faster{938,274,42,42}, sensitivityTrack{570,274,354,42};
@@ -400,8 +402,10 @@ struct Canvas {
         const bool expo=kind==district::MapKind::OsakaExpo;
         const bool apartment=kind==district::MapKind::Apartment;
         const bool factory=kind==district::MapKind::Factory;
+        const bool garden=kind==district::MapKind::FountainGarden;
         text(52,243,20,workshop ? "真夜中の天文室　96 m × 96 m" : scan ? "スキャンルーム" :
-             expo ? "大阪・関西万博　2 km × 2 km" : apartment ? apartmentName : factory ? "トイキャスト工場　96 m × 64 m" : "地図をクリックして出発地点を選択",Ink::Paper);
+             expo ? "大阪・関西万博　2 km × 2 km" : apartment ? apartmentName : factory ? "トイキャスト工場　96 m × 64 m" :
+             garden ? "泉の宮廷庭園　96 m × 64 m" : "地図をクリックして出発地点を選択",Ink::Paper);
         if (expo) text(52,278,15,"出典　国土交通省 PLATEAU（2025年度）・非営利利用",Ink::Muted);
         if (editable) {
             action(defaultLocation,teamGates ? Glyph::Check : Glyph::Play,teamGates ? "このマップを選ぶ" : "ここから出発","Enter",Style::Primary);
@@ -411,6 +415,7 @@ struct Canvas {
             action(expoLocation,expo ? Glyph::City : Glyph::Expo,expo ? "横浜・関内" : "大阪・関西万博","E");
             action(apartmentLocation,apartment ? Glyph::City : Glyph::House,apartment ? "横浜・関内" : "おちゃづけの部屋","H");
             action(factoryLocation,factory ? Glyph::City : Glyph::Building,factory ? "横浜・関内" : factoryName,"F");
+            action(gardenLocation,garden ? Glyph::City : Glyph::Fountain,garden ? "横浜・関内" : gardenName,"J");
         }
         action(closeLocation,Glyph::Back,"戻る","Esc",Style::Quiet);
     }

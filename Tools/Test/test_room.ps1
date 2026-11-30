@@ -71,7 +71,7 @@ try {
     foreach ($role in $roles) {
         $log = Join-Path $dir "$role.log"
         $report = Join-Path $dir "$role-report"
-        $required = if ($ShotTiming) { 'Mapwar.Live.ShotConfirmation' } elseif ($Performance) { 'Mapwar.Live.RoomPerformance' } elseif ($role -eq 'capacity') { 'Mapwar.Capacity.TenSeats' } else { 'Mapwar.Online.ModeRules','Mapwar.Online.ObservatoryTeams','Mapwar.Online.SabotageRooms','Mapwar.Online.TwoWindows','Mapwar.Online.WorldPin' }
+        $required = if ($ShotTiming) { 'Mapwar.Live.ShotConfirmation' } elseif ($Performance) { 'Mapwar.Live.RoomPerformance' } elseif ($role -eq 'capacity') { 'Mapwar.Capacity.TenSeats' } else { 'Mapwar.Online.ModeRules','Mapwar.Online.FountainGardenTeams','Mapwar.Online.ObservatoryTeams','Mapwar.Online.SabotageRooms','Mapwar.Online.TwoWindows','Mapwar.Online.WorldPin' }
         & (Join-Path $PSScriptRoot 'assert_automation.ps1') -ReportDirectory $report -RequiredTests $required -Log $log
     }
     Write-Host "Room tests passed. Results: $dir"
@@ -81,7 +81,7 @@ try {
         $p.Dispose()
     }
     $env:MAPWAR_RELAY_ONLY = $previous
-    foreach ($name in 'invite','pin-invite','perf-invite','sabotage-invite','observatory-invite') {
+    foreach ($name in 'invite','pin-invite','perf-invite','sabotage-invite','Observatory/invite','FountainGarden/invite') {
         $invite = Join-Path $dir $name
         if (Test-Path -LiteralPath $invite) { Remove-Item -LiteralPath $invite }
     }

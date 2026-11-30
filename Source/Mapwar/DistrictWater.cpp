@@ -46,6 +46,29 @@ void FromChart(const district::Round& Map,TArray<FVector>& Positions,TArray<int3
         }
     }
 }
+
+void AddFountainJets(UProceduralMeshComponent& Mesh,const TArray<FVector>& Positions,const TArray<int32>& Indices,
+                     UMaterialInterface* Material) {
+    // The exported tubes meet at shared positions. Average their normals once so
+    // thin streams carry a continuous reflection around each curved silhouette.
+    TMap<FVector,FVector> Sums;
+    for (int32 i=0;i<Indices.Num();i+=3) {
+        const auto& A=Positions[Indices[i]];
+        const auto& B=Positions[Indices[i+1]];
+        const auto& C=Positions[Indices[i+2]];
+        const auto Normal=FVector::CrossProduct(C-A,B-A);
+        for (int32 j=i;j<i+3;++j) Sums.FindOrAdd(Positions[Indices[j]],FVector::ZeroVector)+=Normal;
+    }
+    TArray<FVector> Normals;
+    TArray<FVector2D> UV;
+    Normals.Reserve(Positions.Num()); UV.Reserve(Positions.Num());
+    for (const auto& Position:Positions) {
+        Normals.Add(Sums.FindChecked(Position).GetSafeNormal());
+        UV.Emplace((.61*Position.X+.79*Position.Y)*.01,Position.Z*.01);
+    }
+    Mesh.CreateMeshSection_LinearColor(1,Positions,Indices,Normals,UV,{},{},false);
+    Mesh.SetMaterial(1,Material);
+}
 }
 
 bool InstallDistrictWater(AActor& District,const FString& Folder,const district::Round& Map,bool HasWaterChart) {
@@ -57,7 +80,9 @@ bool InstallDistrictWater(AActor& District,const FString& Folder,const district:
     } else if (HasWaterChart) FromChart(Map,Positions,Indices);
     if (Indices.IsEmpty()) return true;
 
-    auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Generated/M_RiverWater.M_RiverWater"));
+    const bool Garden=Map.mapKind==district::MapKind::FountainGarden;
+    auto* Material=LoadObject<UMaterialInterface>(nullptr,Garden ? TEXT("/Game/Generated/M_GardenWater.M_GardenWater") :
+                                                      TEXT("/Game/Generated/M_RiverWater.M_RiverWater"));
     if (!Material) return false;
     auto* Mesh=NewObject<UProceduralMeshComponent>(&District,TEXT("RiverSurface"));
     Mesh->SetupAttachment(District.GetRootComponent());
@@ -72,5 +97,11 @@ bool InstallDistrictWater(AActor& District,const FString& Folder,const district:
     for (const FVector& P:Positions) UV.Emplace(P.X*.01,P.Y*.01);
     Mesh->CreateMeshSection_LinearColor(0,Positions,Indices,Normals,UV,{}, {},false);
     Mesh->SetMaterial(0,Material);
+    if (Garden) {
+        Positions.Reset(); Indices.Reset();
+        auto* Spray=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Generated/M_GardenJets.M_GardenJets"));
+        if (!Spray || !ReadWater(Folder/TEXT("fountain-jets.mesh"),Positions,Indices) || Indices.IsEmpty()) return false;
+        AddFountainJets(*Mesh,Positions,Indices,Spray);
+    }
     return true;
 }

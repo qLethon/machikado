@@ -252,6 +252,11 @@ void glyph(UCanvas* canvas,menu::Rect area,menu::Glyph glyph,FLinearColor color,
     case G::Room: p.rect(.17f,.22f,.66f,.62f);p.line(.17f,.22f,.43f,.45f);p.line(.43f,.45f,.83f,.22f);p.line(.43f,.45f,.43f,.84f);break;
     case G::Expo: p.arc(.5f,.51f,.37f,0,360,.13f);p.line(.23f,.75f,.18f,.91f);p.line(.76f,.75f,.81f,.91f);p.line(.18f,.24f,.26f,.09f);p.line(.77f,.24f,.83f,.09f);break;
     case G::House: p.line(.10f,.44f,.5f,.11f);p.line(.5f,.11f,.90f,.44f);p.rect(.24f,.43f,.52f,.43f);p.rect(.43f,.62f,.15f,.24f);break;
+    case G::Fountain:
+        p.arc(.32f,.40f,.18f,180,180);p.arc(.68f,.40f,.18f,180,180);
+        p.line(.5f,.08f,.5f,.56f);p.line(.16f,.51f,.84f,.51f);
+        p.fill({{.16f,.51f},{.84f,.51f},{.69f,.66f},{.31f,.66f}});
+        p.line(.5f,.65f,.5f,.84f,.09f);p.line(.24f,.86f,.76f,.86f,.08f);break;
     case G::Globe: p.circle(.5f,.5f,.38f);p.arc(.5f,.5f,.21f,0,360);p.line(.12f,.5f,.88f,.5f);p.line(.22f,.30f,.78f,.30f);p.line(.22f,.70f,.78f,.70f);break;
     case G::Flag: p.line(.24f,.90f,.24f,.12f);p.fill({{.25f,.14f},{.83f,.14f},{.65f,.35f},{.83f,.55f},{.25f,.55f}});break;
     case G::Trophy: p.line(.27f,.15f,.73f,.15f);p.line(.27f,.15f,.27f,.34f);p.line(.73f,.15f,.73f,.34f);p.arc(.5f,.34f,.23f,0,180,.09f);p.arc(.25f,.27f,.15f,90,180);p.arc(.75f,.27f,.15f,270,180);p.line(.5f,.58f,.5f,.82f,.09f);p.line(.28f,.85f,.72f,.85f,.09f);break;

@@ -112,10 +112,11 @@ class AMapwarController : public APlayerController {
     friend class FCheckOsakaExpo;
     friend class FCheckApartment;
     friend class FCheckSabotageFactory;
+    friend class FCheckFountainGarden;
     friend class FMapwarBatteryTest;
     friend class FMapwarBatteryPair;
     friend class FMapwarSabotagePair;
-    friend class FCheckObservatoryRoom;
+    friend class FCheckTeamArenaRoom;
     friend class FReviewPlayStates;
     friend class FExerciseInteractionFeedback;
     friend class FExerciseKillStreakAudio;

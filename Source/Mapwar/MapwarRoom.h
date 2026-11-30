@@ -105,7 +105,7 @@ private:
     friend class FMapwarBatteryTest;
     friend class FMapwarSabotageRoomTest;
     friend class FMapwarSabotagePair;
-    friend class FCheckObservatoryRoom;
+    friend class FCheckTeamArenaRoom;
     friend class FMapwarFeedbackSupplyTest;
     friend class FMapwarBatteryPair;
     friend class FReviewPlayStates;

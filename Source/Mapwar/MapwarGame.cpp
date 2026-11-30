@@ -145,6 +145,7 @@ FString FixedRoomFolder(district::MapKind kind) {
     if (kind==district::MapKind::OsakaExpo) return Data(TEXT("OsakaExpo"));
     if (kind==district::MapKind::Apartment) return Data(TEXT("Primavera"));
     if (kind==district::MapKind::Factory) return Data(TEXT("Factory"));
+    if (kind==district::MapKind::FountainGarden) return Data(TEXT("FountainGarden"));
     return {};
 }
 bool ReadDistrictMesh(const TArray<uint8>& Bytes,district::Mesh& Geometry) {
@@ -354,7 +355,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     district::Round Candidate;
     if (Custom) {
         Candidate.mapKind=district::MapKind::Pin;
-        for (auto kind : {district::MapKind::NightWorkshop,district::MapKind::ScanRoom,district::MapKind::OsakaExpo,district::MapKind::Apartment,district::MapKind::Factory})
+        for (auto kind : district::fixedRooms)
             if (FPaths::IsSamePath(Folder,FixedRoomFolder(kind))) { Candidate.mapKind=kind; break; }
     }
     if (Candidate.nightWorkshop()) Candidate.mapStart={0,-22,0};
@@ -365,6 +366,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     }
     if (Candidate.mapKind==district::MapKind::OsakaExpo) Candidate.mapStart={387,-1,0};
     if (Candidate.mapKind==district::MapKind::Factory) Candidate.mapStart={-district::SabotageMatch::gateX,0,0};
+    if (Candidate.mapKind==district::MapKind::FountainGarden) Candidate.mapStart={-21,-7,0};
     const bool leavingRestricted=Game.mapKind==district::MapKind::Apartment || Game.mapKind==district::MapKind::Factory;
     const auto preferred=leavingRestricted && !district::supportsTeamMode(Candidate.mapKind,Game.mode) ? PreferredMapMode : Game.mode;
     Candidate.mode=district::mapMode(Candidate.mapKind,preferred);
@@ -438,6 +440,8 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
         CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
     }
     if (Candidate.mapKind==district::MapKind::OsakaExpo) Candidate.collision.waterCeiling=2.f;
+    // Garden rills have modeled, walkable beds 28 cm below the bridge decks.
+    if (Candidate.mapKind==district::MapKind::FountainGarden) Candidate.collision.waterCeiling=-.5f;
     CollisionHash.Update(Candidate.collision.blocked.data(),Candidate.collision.blocked.size());
     const auto& SolidFaces=Candidate.collision.faces;
     static_assert(sizeof(district::WorldCollision::Face)==9*sizeof(float));
@@ -456,7 +460,8 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
         LoadError = TEXT("Run Start-UE.ps1 to prepare M_District.");
         return false;
     }
-    const bool outdoor=!district::isFixedRoom(Candidate.mapKind) || Candidate.mapKind==district::MapKind::OsakaExpo || Candidate.mapKind==district::MapKind::Factory;
+    const bool outdoor=!district::isFixedRoom(Candidate.mapKind) || Candidate.mapKind==district::MapKind::OsakaExpo ||
+                       Candidate.mapKind==district::MapKind::Factory || Candidate.mapKind==district::MapKind::FountainGarden;
     auto *TreeMaterial = LoadObject<UMaterialInterface>(nullptr,outdoor ?
         TEXT("/Game/Generated/M_SummerFoliage.M_SummerFoliage") : TEXT("/Game/Generated/M_StreetTree.M_StreetTree"));
     if (!TreeMaterial) return false;
@@ -497,6 +502,11 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     TArray<UMaterialInterface*> Finishes;
     Finishes.SetNumZeroed(Geometry.batch.size()+1);
     TMap<int32,UTexture2D*> SurveyTextures;
+    auto loadImage=[&](const FString& base) {
+        const FString png=base+TEXT(".png");
+        const FString file=FPaths::FileExists(png) ? png : base+TEXT(".jpg");
+        return Candidate.nightWorkshop() ? LoadHudTexture(file) : FImageUtils::ImportFileAsTexture2D(file);
+    };
     UTexture2D *Grain=nullptr,*Normal=nullptr,*StreetColor=nullptr;
     auto LoadGrain=[&] {
         if (Grain && Normal) return true;
@@ -525,19 +535,18 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
         UTexture2D *Color;
         if (IsSurvey && !Custom)
             Color = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Generated/Facades/%s.%s"), *Name, *Name));
-        else if (IsSurvey || I == 0) {
-            const FString Base = IsSurvey ? FPaths::Combine(Folder, TEXT("Facades"), Name) : FPaths::Combine(Folder, Name);
-            const FString Png = Base + TEXT(".png");
-            const FString File=FPaths::FileExists(Png) ? Png : Base + TEXT(".jpg");
-            if (IsSurvey && (!TextureIndices.IsEmpty() || FPaths::FileExists(Base+TEXT(".bc7")))) {
-                const int32 Index=I-district::materialCount;
-                const int32 Sheet=TextureIndices.IsEmpty() ? Index : TextureIndices[Index];
-                auto& Shared=SurveyTextures.FindOrAdd(Sheet);
-                if (!Shared) Shared=LoadSurveyBlocks(Folder/TEXT("Facades")/FString::Printf(TEXT("Kannai_%d.bc7"),Sheet));
-                Color=Shared;
+        else if (IsSurvey) {
+            const int32 Index=I-district::materialCount;
+            const int32 Sheet=TextureIndices.IsEmpty() ? Index : TextureIndices[Index];
+            auto& Shared=SurveyTextures.FindOrAdd(Sheet);
+            if (!Shared) {
+                const FString Base=Folder/TEXT("Facades")/FString::Printf(TEXT("Kannai_%d"),Sheet);
+                const FString Blocks=Base+TEXT(".bc7");
+                Shared=FPaths::FileExists(Blocks) ? LoadSurveyBlocks(Blocks) : loadImage(Base);
             }
-            else Color = Candidate.nightWorkshop() ? LoadHudTexture(File) : FImageUtils::ImportFileAsTexture2D(File);
+            Color=Shared;
         }
+        else if (I==0) Color=loadImage(FPaths::Combine(Folder,Name));
         else {
             Color = FImageUtils::ImportFileAsTexture2D(Data(IsTree ? FString(TEXT("tree-cards.png")) : Name + TEXT(".jpg")));
         }
@@ -1497,8 +1506,9 @@ bool AMapwarController::LobbyInput(float X,float Y,bool Click) {
         if (press(EKeys::Escape) || hit(menu::closeLocation)) LobbyPanel=Panel::None;
         else if (edit && (press(EKeys::N) || hit(menu::workshopLocation) || press(EKeys::G) || hit(menu::scanLocation) ||
                           press(EKeys::E) || hit(menu::expoLocation) || press(EKeys::H) || hit(menu::apartmentLocation) ||
-                          press(EKeys::F) || hit(menu::factoryLocation))) {
-            const auto selected=(press(EKeys::F) || hit(menu::factoryLocation)) ? district::MapKind::Factory :
+                          press(EKeys::F) || hit(menu::factoryLocation) || press(EKeys::J) || hit(menu::gardenLocation))) {
+            const auto selected=(press(EKeys::J) || hit(menu::gardenLocation)) ? district::MapKind::FountainGarden :
+                (press(EKeys::F) || hit(menu::factoryLocation)) ? district::MapKind::Factory :
                 (press(EKeys::H) || hit(menu::apartmentLocation)) ? district::MapKind::Apartment :
                 (press(EKeys::E) || hit(menu::expoLocation)) ? district::MapKind::OsakaExpo :
                 (press(EKeys::G) || hit(menu::scanLocation)) ? district::MapKind::ScanRoom : district::MapKind::NightWorkshop;
@@ -2179,6 +2189,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         if (kind==district::MapKind::ScanRoom) location=TEXT("スキャンルーム");
         if (kind==district::MapKind::Apartment) location=UTF8_TO_TCHAR(menu::apartmentName);
         if (kind==district::MapKind::Factory) location=UTF8_TO_TCHAR(menu::factoryName);
+        if (kind==district::MapKind::FountainGarden) location=UTF8_TO_TCHAR(menu::gardenName);
         if (kind==district::MapKind::OsakaExpo) location=TEXT("大阪・関西万博（夢洲）");
         const bool ready=solo || room.DistrictsReady();
         const auto localState=room.LocalId>=0 ? room.DistrictState(room.LocalId) : ERoomDistrictState::Loading;

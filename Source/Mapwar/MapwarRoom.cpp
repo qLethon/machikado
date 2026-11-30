@@ -267,7 +267,7 @@ void FMapwarRoom::ReadDistrictMessage(int Peer,const TArray<FString>& W,district
     if (W[0]==TEXT("MAP") && W.Num()==6 && Revision>District.Revision &&
         (Stage==ERoomStage::Connecting || Stage==ERoomStage::Lobby)) {
         int Kind,Lat,Lon;
-        if (!Integer(W[2],Kind,int(district::MapKind::Factory)) || !LexTryParseString(Lat,*W[3]) || Lat < -850000000 || Lat > 850000000 ||
+        if (!Integer(W[2],Kind,int(district::fixedRooms.back())) || !LexTryParseString(Lat,*W[3]) || Lat < -850000000 || Lat > 850000000 ||
             !LexTryParseString(Lon,*W[4]) || Lon < -1800000000 || Lon > 1800000000 || !IsFingerprint(W[5])) return;
         District={Revision,static_cast<district::MapKind>(Kind),Lat/CoordinateScale,Lon/CoordinateScale,W[5].ToLower()};
         DistrictStates.Empty();
@@ -323,6 +323,8 @@ void FMapwarRoom::Spawn(int Id, district::Round& Map) {
     }
     if (Map.mapKind==district::MapKind::Apartment && Map.mode==district::Mode::Explore &&
         std::hypot(center.x-Map.mapStart.x,center.y-Map.mapStart.y)<5.f) R.Sim.face({0,-11.5f,20});
+    if (Map.mapKind==district::MapKind::FountainGarden && Map.mode==district::Mode::Explore)
+        R.Sim.face({0,3,4.7f});
 }
 
 void FMapwarRoom::BroadcastCharacters() {

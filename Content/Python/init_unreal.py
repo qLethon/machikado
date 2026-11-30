@@ -666,6 +666,89 @@ def prepare_river_water():
         raise RuntimeError("Could not save the river water material")
 
 
+def prepare_garden_water(jets=False):
+    name = "M_GardenJets" if jets else "M_GardenWater"
+    library, edit = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
+    path = "/Game/Generated/" + name
+    if library.does_asset_exist(path):
+        mat = library.load_asset(path)
+        if library.get_metadata_tag(mat, "MapwarGardenWater") == "1":
+            return
+        edit.delete_all_material_expressions(mat)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            name, "/Game/Generated", unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", not jets)
+    shade = edit.create_material_expression(mat, unreal.MaterialExpressionCustom)
+    shade.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+    sources = [("Metres", unreal.MaterialExpressionTextureCoordinate),
+               ("Seconds", unreal.MaterialExpressionTime), ("ViewDir", unreal.MaterialExpressionCameraVectorWS),
+               ("SunDir", unreal.MaterialExpressionSkyAtmosphereLightDirection)]
+    if jets:
+        sources.append(("SurfaceNormal", unreal.MaterialExpressionPixelNormalWS))
+    inputs = []
+    for key, _ in sources:
+        entry = unreal.CustomInput()
+        entry.set_editor_property("input_name", key)
+        inputs.append(entry)
+    shade.set_editor_property("inputs", inputs)
+    for key, expression in sources:
+        source = edit.create_material_expression(mat, expression)
+        if not edit.connect_material_expressions(source, "", shade, key):
+            raise RuntimeError(f"Could not bind {name} input {key}")
+    if jets:
+        # UV.y is height in metres. Moving streaks follow the falling sheet at
+        # a constant world speed on each curved spout, in front of the stone.
+        code = """
+            float3 N = normalize(SurfaceNormal);
+            float3 V = normalize(ViewDir);
+            float3 H = normalize(V + normalize(SunDir));
+            float rim = pow(1.0 - saturate(abs(dot(N,V))), 2.0);
+            float phase = Metres.y*19.0 + Seconds*11.0 + 2.6*sin(Metres.x*3.4);
+            float crest = smoothstep(.48,.97,sin(phase)) * saturate(1.0-fwidth(phase)/3.14);
+            float glint = pow(saturate(dot(N,H)), 24.0);
+            float3 light = lerp(float3(650,2900,3300),float3(5100,7400,7600),rim);
+            light += float3(4600,5000,4900)*(glint + crest*(.25+.45*rim));
+            return float4(light, saturate(.28 + .29*rim + .18*crest + .18*glint));
+        """
+    else:
+        # Colour is in the same daylight exposure as the district. Retain the
+        # tile bed through the face-on surface, then increase sky reflection
+        # towards grazing angles. Width filtering prevents distant sparkle.
+        code = """
+            float2 p = Metres;
+            float2 bend = float2(sin(p.y*1.3+Seconds*.37), sin(p.x*1.1-Seconds*.41));
+            float2 q = p + .18*bend;
+            float2 phase = float2(dot(q,float2(4.2,5.1))+Seconds*1.18,
+                                  dot(q,float2(-6.4,2.2))-Seconds*1.39);
+            float2 wave = cos(phase)*saturate(1.0-fwidth(phase)/3.14);
+            float2 gradient = wave.x*float2(.026,.032) + wave.y*float2(-.035,.012);
+            float3 N = normalize(float3(-gradient,1.0));
+            float3 V = normalize(ViewDir);
+            float grazing = pow(1.0-saturate(abs(dot(N,V))),2.6);
+            float specular = pow(saturate(dot(N,normalize(V+normalize(SunDir)))),96.0);
+            float2 fine = 2.2*phase + float2(1.1*wave.y,-1.3*wave.x);
+            float filaments = abs(sin(fine.x) + .87*sin(fine.y));
+            float caustic = (1.0-smoothstep(.045,.19,filaments))*saturate(1.0-max(fwidth(fine.x),fwidth(fine.y))/2.4);
+            float3 colour = lerp(float3(130,2200,2360),float3(1820,3950,4880),grazing);
+            colour += caustic*float3(1500,2350,1950) + specular*float3(7300,6500,4500);
+            return float4(colour, saturate(.29 + .37*grazing + .10*caustic + .16*specular));
+        """
+    shade.set_editor_property("code", code)
+    for channels, prop in [("rgb", unreal.MaterialProperty.MP_EMISSIVE_COLOR), ("a", unreal.MaterialProperty.MP_OPACITY)]:
+        mask = edit.create_material_expression(mat, unreal.MaterialExpressionComponentMask)
+        for channel in "rgba":
+            mask.set_editor_property(channel, channel in channels)
+        if not (edit.connect_material_expressions(shade, "", mask, "") and edit.connect_material_property(mask, "", prop)):
+            raise RuntimeError(f"Could not bind {name} output {channels}")
+    edit.recompile_material(mat)
+    library.set_metadata_tag(mat, "MapwarGardenWater", "1")
+    if not library.save_loaded_asset(mat):
+        raise RuntimeError("Could not save " + name)
+
+
 def prepare_district_boundary():
     name = "M_DistrictBoundary"
     if unreal.EditorAssetLibrary.does_asset_exist("/Game/Generated/" + name):
@@ -840,6 +923,8 @@ if not unreal.SystemLibrary.parse_param(unreal.SystemLibrary.get_command_line(),
     prepare_tree()
     prepare_tree(outdoor=True)
     prepare_river_water()
+    prepare_garden_water()
+    prepare_garden_water(jets=True)
     prepare_district_boundary()
     prepare_pulse_flash()
     prepare_pulse_trail()
