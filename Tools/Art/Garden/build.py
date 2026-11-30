@@ -221,11 +221,16 @@ def landscape(g):
             for sign in (-1,1):
                 yy = y+sign*(width/2-.12)
                 g.box(s*18.125,yy,-.25,4.58,.27,.35,"limestone")
+                # A solid parapet behind the turned stonework shelters a crouching
+                # runner for the length of the bridge; the deck stays open end to end.
+                g.box(s*18.125,yy,.09,4.18,.20,1.02,"limestone",True)
                 for xx in (16.14,20.10):
-                    plinth(g,s*xx,yy,0,.55,.87)
-                g.box(s*18.125,yy,.83,4.18,.18,.13,"marble")
+                    plinth(g,s*xx,yy,0,.55,1.25)
+                g.box(s*18.125,yy,1.09,4.18,.34,.13,"marble")
                 for off in np.linspace(-1.55,1.55,7):
-                    baluster(g,s*18.125+off,yy,.09,.75,.115)
+                    baluster(g,s*18.125+off,yy,.10,1.0,.15)
+                if y==0 or sign*y<0:
+                    bridge_cartouche(g,s*18.125,yy)
         for yy,h,d in [(-12,.78,2.22),(-9.3,2.46,2.12)]:
             plinth(g,s*4,yy,0,2.0,h,d)
 
@@ -240,6 +245,116 @@ def plinth(g,x,y,z,w,h,d=None):
 def baluster(g,x,y,z,h,r):
     profile=[(z+h*k,r*s) for k,s in [(0,.85),(.12,.85),(.2,.5),(.4,.81),(.55,.93),(.76,.46),(.88,.69),(1,.7)]]
     g.lathe(x,y,profile,"limestone",8)
+
+
+def bridge_cartouche(g,x,y):
+    # A raised blind panel and its shaped coping follow the bridge parapet.
+    # The centre crossing has two protected sides; outer bridges look into the pools.
+    u=np.linspace(-1,1,13)
+    xs=x+u*2.04
+    crest=1.94+.34*(1-u*u)**2
+    for side in (-1,1):
+        low=np.column_stack((xs,np.full_like(xs,y+side*.13),np.full_like(xs,1.18)))
+        high=low.copy()
+        high[:,2]=crest
+        lip=high+[0,side*.058,.016]
+        top=lip+[0,0,.088]
+        for edge_a,edge_b,key in ((low,high,"limestone"),(high,lip,"marble"),(lip,top,"marble")):
+            for i in range(len(xs)-1):
+                face=np.array([edge_a[i],edge_a[i+1],edge_b[i+1],edge_b[i]])
+                # Keep the stone courses continuous across the curved outline.
+                # Repeat the atlas tile twice across the full span of the panel.
+                left=(i%6)/6
+                right=left+1/6
+                uv=np.column_stack(([left,right,right,left],(2.55-face[:,2])/1.65))
+                indices=TRI if side<0 else 3-TRI
+                g.mesh(key,face[indices],uv[indices])
+    for i in range(len(xs)-1):
+        g.quad("marble",[(xs[i],y-.188,crest[i]+.104),(xs[i+1],y-.188,crest[i+1]+.104),
+                         (xs[i+1],y+.188,crest[i+1]+.104),(xs[i],y+.188,crest[i]+.104)])
+    for xx in xs[[0,-1]]:
+        plinth(g,xx,y,1.21,.48,.91)
+    # The shell relief identifies a crossing even when its far exit is hidden.
+    for side in (-1,1):
+        g.tube([(x-.32,y+side*.15,1.64),(x-.21,y+side*.15,1.52),
+                (x,y+side*.15,1.47),(x+.21,y+side*.15,1.52),(x+.32,y+side*.15,1.64)],.032,"marble",6)
+        for angle in np.linspace(.12*np.pi,.88*np.pi,7):
+            g.tube([(x,y+side*.15,1.54),
+                    (x+.33*np.cos(angle),y+side*.15,1.57+.39*np.sin(angle))],.039,"marble",6)
+
+
+def garden_screen(g, start, end, height, hedge=False, end_piers=(True,True)):
+    """Coped limestone with masonry piers or clipped greenery in a stone planter."""
+    a,b=np.array(start),np.array(end)
+    along=np.abs(b-a)
+    centre=(a+b)*.5
+    thick_axis=along==0
+    if np.count_nonzero(thick_axis)!=1:
+        raise ValueError("Garden walls follow a court axis")
+    def course(z,depth,h,finish):
+        footprint=np.where(thick_axis, depth, along)
+        g.box(*centre,z,*footprint,h,finish,tile=True)
+
+    course(0,.63,.17,"marble")
+    course(.16,.48,(.67 if hedge else height-.14)-.16,"limestone")
+    if hedge:
+        course(.63,.66,.12,"marble")
+        course(.72,.56,height-.84,"hedge")
+        course(height-.12,.46,.12,"hedge")
+    else:
+        course(height-.17,.54,.09,"limestone")
+        course(height-.08,.64,.08,"marble")
+        if height>1.55:
+            course(.36,.53,.10,"marble")
+
+    bays=int(np.ceil(max(along)/4.9))
+    for i in range(bays+1):
+        if (i==0 and not end_piers[0]) or (i==bays and not end_piers[1]):
+            continue
+        x,y=a+(b-a)*(i/bays)
+        g.box(x,y,0,.83,.83,.19,"marble")
+        g.box(x,y,.19,.65,.65,height-.21,"limestone",True)
+        g.box(x,y,height-.045,.78,.78,.15,"marble")
+        if hedge and height>1.55:
+            g.box(x,y,height+.105,.56,.56,.09,"limestone")
+
+
+def garden_rooms(g):
+    for side in (-1,1):
+        for end in (-1,1):
+            def screen(ax,ay,bx,by,h,hedge=False,piers=(True,True)):
+                garden_screen(g,(side*ax,end*ay),(side*bx,end*by),h,hedge,piers)
+
+            # The back of the rose court shelters the walk out of each loggia.
+            # Its return opens towards the outer bridge, away from the centre.
+            screen(24.9,13.55,41.6,13.55,2.52)
+            screen(41.6,13.55,41.6,16.9,2.14,True,(False,True))
+            screen(25.1,3.05,25.1,10.1,2.44,True)
+            screen(25.1,3.05,28.15,3.05,1.20,False,(False,True))
+            screen(20.75,13.45,20.75,16.15,2.18,True)
+            screen(20.75,16.15,26.85,16.15,2.34,False,(False,True))
+
+            # Inner parterres and the canal bank give a choice of an occluded
+            # path or a rail to look over. Water and all three crossings stay visible.
+            screen(15.5,5.25,15.5,12.0,1.17)
+            screen(15.5,12.0,15.5,14.5,2.28,True,(False,True))
+            screen(9.1,5.45,15.45,5.45,2.38,True,(True,False))
+            screen(6.45,15.8,14.9,15.8,2.48)
+            screen(6.45,10.2,6.45,15.8,2.18,True,(True,False))
+
+            # Offset openings interrupt the formerly straight promenade. The
+            # passage at y=17.2 clears a full body between these two courses.
+            screen(10.8,18.55,10.8,24.1,2.42,True)
+            screen(10.8,24.1,14.2,24.1,1.18,False,(False,True))
+            screen(36.9,21.4,36.9,28.5,2.32,True)
+            screen(32.6,21.4,36.9,21.4,1.19,False,(True,False))
+
+    for end in (-1,1):
+        # Shelter at the pool approach, with low wings framing the fountain.
+        y=end*16.55
+        garden_screen(g,(-5.45,y),(-2.2,y),1.17,end_piers=(True,False))
+        garden_screen(g,(-2.2,y),(2.2,y),2.13,hedge=True)
+        garden_screen(g,(2.2,y),(5.45,y),1.17,end_piers=(False,True))
 
 
 def fountain(g):
@@ -375,7 +490,7 @@ def basins_and_planting(g):
             flowerbed(g,s*28.5,t*25.3,5.4,2.9,"lavender")
             flowerbed(g,s*10.6,t*12.15,3.25,2.35,"lavender" if s*t>0 else "roses")
             for xx,yy,h,shape in [(34,7,4.7,"spire"),(34,14.7,4.2,"round"),
-                                  (25.3,8.7,3.1,"spire"),(22.9,25.9,5.25,"spire"),
+                                  (26.8,8.4,3.1,"spire"),(22.9,25.9,5.25,"spire"),
                                   (35,25.5,5.7,"spire"),(13.0,14.55,3.9,"round")]:
                 # Spawn protection walls occupy x=34 at y±7.
                 if xx!=34 or yy!=7:
@@ -569,6 +684,7 @@ def build():
     fountain(g)
     basins_and_planting(g)
     promenade(g)
+    garden_rooms(g)
     for side in (-1,1):
         garden_gate(g,side)
     perimeter(g)
