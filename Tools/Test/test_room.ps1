@@ -47,7 +47,8 @@ try {
     foreach ($role in $roles) {
         $log = Join-Path $dir "$role.log"
         $suite = if ($ShotTiming) { 'Mapwar.Live.ShotConfirmation' } elseif ($Performance) { 'Mapwar.Live.RoomPerformance' } elseif ($role -eq 'capacity') { 'Mapwar.Capacity.TenSeats' } else { 'Mapwar.Online' }
-        $cmd = "-RenderOffscreen -unattended -nosplash -windowed -ForceRes -ResX=1280 -ResY=720 -MapwarPairDir=`"$dir`" -ABSLOG=`"$log`" -ExecCmds=`"t.MaxFPS 45,Automation RunTests $suite`" -TestExit=`"Automation Test Queue Empty`""
+        # Mute final audio output without disabling the mixer so room voice recording still passes silently.
+        $cmd = "-RenderOffscreen -unattended -muteaudio -nosplash -windowed -ForceRes -ResX=1280 -ResY=720 -MapwarPairDir=`"$dir`" -ABSLOG=`"$log`" -ExecCmds=`"t.MaxFPS 45,Automation RunTests $suite`" -TestExit=`"Automation Test Queue Empty`""
         $profile = Join-Path $dir "$role-profile"
         if ($HostCharacter -and $role -eq 'host') { & (Join-Path $PSScriptRoot 'set_bench_character.ps1') $profile $HostCharacter }
         $report = Join-Path $dir "$role-report"

@@ -27,6 +27,10 @@ struct Rect {
 enum class Ink { Background, Panel, Paper, Muted, Mint, Orange, Grid, Glass, Cream, Teal, Seafoam, Rule,
                  CoverageBasic, CoverageDetailed, BuildingLod3, BuildingLod4, RedTeam, BlueTeam };
 enum class Style { Normal, Primary, Quiet, Disabled };
+enum class SurfaceKind {
+    Panel, Card, CardHot, CardActive, Primary, PrimaryHot, Quiet, QuietHot, Disabled,
+    HudGlass, HudActive, Modal, Keycap, KeycapPrimary, Recessed, RedHeader, BlueHeader, Toast
+};
 enum class Glyph { None,Play,Solo,Host,Join,Back,Exit,Check,Close,Settings,Equipment,Person,People,
                    Pin,Target,Walk,Battery,Timer,Ammo,Reload,Heat,Power,Speed,Control,
                    Starter,Light,Balanced,Heavy,Mouse,Move,Jump,View,Link,Copy,Lock,Search,
@@ -184,7 +188,45 @@ struct Canvas {
     std::function<void(Rect,int)> portrait{};
     std::function<void(Rect)> mapPreview{};
     double seconds=0;
+    std::function<void(Rect,SurfaceKind,Ink,float)> surface{};
+    std::function<void(Rect,const char*,float,Ink)> textCenter{};
+    std::function<void(Rect,float,Ink,int)> bar{};
+    std::function<void(Rect,Ink,bool)> frame{};
+    std::function<void()> menuBackdrop{};
+    std::function<void(float)> heroBackdrop{};
 
+    void panelBox(Rect r,SurfaceKind kind,Ink accent=Ink::Mint,float radius=0.f) const {
+        if (surface) { surface(r,kind,accent,radius); return; }
+        Ink fallback=Ink::Panel;
+        switch (kind) {
+        case SurfaceKind::Panel: case SurfaceKind::Modal: case SurfaceKind::Recessed: fallback=Ink::Background; break;
+        case SurfaceKind::HudGlass: case SurfaceKind::Toast: fallback=Ink::Glass; break;
+        case SurfaceKind::Primary: case SurfaceKind::PrimaryHot: fallback=Ink::Mint; break;
+        case SurfaceKind::CardActive: case SurfaceKind::HudActive: fallback=Ink::Teal; break;
+        case SurfaceKind::Keycap: fallback=Ink::Grid; break;
+        case SurfaceKind::KeycapPrimary: fallback=Ink::Background; break;
+        case SurfaceKind::RedHeader: fallback=Ink::RedTeam; break;
+        case SurfaceKind::BlueHeader: fallback=Ink::BlueTeam; break;
+        default: fallback=Ink::Panel; break;
+        }
+        box(r,fallback);
+    }
+    void centered(Rect r,const char* str,float size,Ink color=Ink::Paper) const {
+        if (!str || !*str) return;
+        if (textCenter) { textCenter(r,str,size,color); return; }
+        text(r.x+6,r.y+(r.h-size)*.5f,size,str,color);
+    }
+    void frameAccent(Rect r,Ink color=Ink::Mint,bool brackets=true) const {
+        if (frame) frame(r,color,brackets);
+    }
+    void drawBackdrop() const { if (menuBackdrop) menuBackdrop(); }
+    void drawHero(float darkness=.76f) const { if (heroBackdrop) heroBackdrop(darkness); }
+    void badge(Rect r,const char* key,bool isPrimary=false) const {
+        if (!key || !*key) return;
+        panelBox(r,isPrimary ? SurfaceKind::KeycapPrimary : SurfaceKind::Keycap,Ink::Mint,4.f);
+        const float fontSize=r.h<=18.f ? 9.f : r.h<=22.f ? 11.f : 12.f;
+        centered(r,key,fontSize,isPrimary ? Ink::Mint : Ink::Paper);
+    }
     void symbol(Rect r,Glyph g,Ink color=Ink::Paper) const { if (glyph) glyph(r,g,color); }
     void weaponArt(Rect r,int slot,int variant=0) const {
         if (weapon) weapon(r,slot,variant); else if (icon) icon(r,slot,Ink::Paper);
@@ -197,6 +239,7 @@ struct Canvas {
     }
     void meter(Rect r,float amount,Ink color=Ink::Mint,int steps=8) const {
         amount=std::clamp(amount,0.f,1.f);
+        if (bar) { bar(r,amount,color,steps); return; }
         const float gap=3.f,cell=(r.w-gap*(steps-1))/steps;
         for (int i=0;i<steps;++i) {
             const Rect part{r.x+i*(cell+gap),r.y,cell,r.h};
@@ -207,40 +250,63 @@ struct Canvas {
     }
 
     void button(Rect r, const char* label, const char* key = "", Style style = Style::Normal) const {
-        const bool hot = style != Style::Disabled && r.contains(mouseX, mouseY);
+        const bool disabled = style == Style::Disabled;
+        const bool hot = !disabled && r.contains(mouseX, mouseY);
         const bool primaryAction = style == Style::Primary;
-        const Ink fill = primaryAction ? Ink::Mint : Ink::Panel;
-        const Ink fg = primaryAction ? Ink::Background : style == Style::Disabled ? Ink::Muted : Ink::Paper;
-        box(r, hot ? (primaryAction ? Ink::Paper : Ink::Mint) : fill);
-        if (hot && !primaryAction) box({r.x+2,r.y+2,r.w-4,r.h-4},fill);
-        const float size = style == Style::Quiet ? 16.f : 20.f;
-        text(r.x+14,r.y+(r.h-size)/2-2,size,label,fg);
+        const Ink fg = primaryAction ? Ink::Background : disabled ? Ink::Muted : (hot ? Ink::Mint : Ink::Paper);
+        const SurfaceKind kind = disabled ? SurfaceKind::Disabled :
+            primaryAction ? (hot ? SurfaceKind::PrimaryHot : SurfaceKind::Primary) :
+            style == Style::Quiet ? (hot ? SurfaceKind::QuietHot : SurfaceKind::Quiet) :
+            (hot ? SurfaceKind::CardHot : SurfaceKind::Card);
+        panelBox(r, kind, Ink::Mint, 6.f);
+        const float size = style == Style::Quiet ? 16.f : 19.f;
+        if (!*key && r.w <= 60.f) {
+            centered(r, label, size, fg);
+        } else {
+            text(r.x+15, r.y+(r.h-size)*.5f-1.f, size, label, fg);
+        }
         if (*key) {
-            const float width = key[1] ? 52.f : 28.f;
-            const float x = r.x+r.w-width-10, y = r.y+(r.h-24)/2;
-            box({x,y,width,24},primaryAction ? Ink::Background : Ink::Grid);
-            text(x+(key[1] ? 6.f : 8.f),y+2,15,key,primaryAction ? Ink::Mint : Ink::Paper);
+            const float width = key[1] ? (key[2] ? 46.f : 34.f) : 24.f;
+            const float kh = std::min(24.f, r.h-10.f);
+            badge({r.x+r.w-width-10.f, r.y+(r.h-kh)*.5f, width, kh}, key, primaryAction);
         }
     }
     void action(Rect r,Glyph picture,const char* label,const char* key="",Style style=Style::Normal) const {
-        const bool disabled=style==Style::Disabled,primaryAction=style==Style::Primary;
+        const bool disabled=style==Style::Disabled, primaryAction=style==Style::Primary;
         const bool hot=!disabled && r.contains(mouseX,mouseY);
-        const Ink fill=primaryAction ? Ink::Mint : Ink::Panel;
-        const Ink fg=primaryAction ? Ink::Background : disabled ? Ink::Muted : Ink::Paper;
-        box(r,hot ? Ink::Paper : fill);
-        if (hot && !primaryAction) box({r.x+2,r.y+2,r.w-4,r.h-4},fill);
-        if (r.w<140) {
-            const float side=std::min(28.f,r.h-(*label ? 20.f : 12.f));
-            symbol({r.x+(r.w-side)*.5f,r.y+(*label ? 3.f : (r.h-side)*.5f),side,side},picture,fg);
-            if(*label) text(r.x+7,r.y+r.h-14,11,label,fg);
-            if (*key) text(r.x+r.w-19,r.y+3,10,key,fg);
+        const Ink fg=primaryAction ? Ink::Background : disabled ? Ink::Muted : (hot ? Ink::Mint : Ink::Paper);
+        const SurfaceKind kind=disabled ? SurfaceKind::Disabled :
+            primaryAction ? (hot ? SurfaceKind::PrimaryHot : SurfaceKind::Primary) :
+            style==Style::Quiet ? (hot ? SurfaceKind::QuietHot : SurfaceKind::Quiet) :
+            (hot ? SurfaceKind::CardHot : SurfaceKind::Card);
+        panelBox(r,kind,Ink::Mint,6.f);
+        if (!*label) {
+            const float side=std::min(24.f,std::min(r.w,r.h)-12.f);
+            symbol({r.x+(r.w-side)*.5f,r.y+(r.h-side)*.5f,side,side},picture,fg);
+            return;
+        }
+        if (r.w<92.f) {
+            const float side=std::min(22.f,r.h-24.f);
+            symbol({r.x+(r.w-side)*.5f,r.y+6.f,side,side},picture,fg);
+            const float labelSize=std::strlen(label)>12 ? 10.f : 11.f;
+            centered({r.x+2.f,r.y+r.h-18.f,r.w-4.f,15.f},label,labelSize,fg);
+            if (*key) badge({r.x+r.w-20.f,r.y+4.f,16.f,15.f},key,primaryAction);
+        } else if (r.w<140.f) {
+            const float side=std::min(20.f,r.h-14.f);
+            symbol({r.x+10.f,r.y+(r.h-side)*.5f,side,side},picture,fg);
+            const float kw=*key ? (key[1] ? 32.f : 20.f) : 0.f;
+            const float kh=std::min(20.f,r.h-12.f);
+            text(r.x+10.f+side+6.f,r.y+(r.h-15.f)*.5f-1.f,14.f,label,fg);
+            if (*key) badge({r.x+r.w-kw-7.f,r.y+(r.h-kh)*.5f,kw,kh},key,primaryAction);
         } else {
-            symbol({r.x+12,r.y+(r.h-28)*.5f,28,28},picture,fg);
-            text(r.x+51,r.y+(r.h-18)*.5f-1,18,label,fg);
+            const float side=std::min(24.f,r.h-14.f);
+            symbol({r.x+14.f,r.y+(r.h-side)*.5f,side,side},picture,fg);
+            const float fontSize=style==Style::Quiet ? 16.f : 18.f;
+            text(r.x+14.f+side+11.f,r.y+(r.h-fontSize)*.5f-1.f,fontSize,label,fg);
             if (*key) {
-                const float width=key[1] ? 49.f : 23.f;
-                box({r.x+r.w-width-9,r.y+(r.h-23)*.5f,width,23},primaryAction ? Ink::Background : Ink::Grid);
-                text(r.x+r.w-width-4,r.y+(r.h-16)*.5f-1,12,key,primaryAction ? Ink::Mint : Ink::Paper);
+                const float width=key[1] ? (key[3] ? 52.f : 40.f) : 24.f;
+                const float kh=std::min(24.f,r.h-12.f);
+                badge({r.x+r.w-width-10.f,r.y+(r.h-kh)*.5f,width,kh},key,primaryAction);
             }
         }
     }
@@ -248,111 +314,149 @@ struct Canvas {
 
     void entryChoice(Rect r,const char* title,const char* detail,const char* shortcut,Glyph picture=Glyph::Play) const {
         const bool hot=r.contains(mouseX,mouseY);
-        box(r,hot ? Ink::Mint : Ink::Grid);
-        box({r.x+2,r.y+2,r.w-4,r.h-4},Ink::Panel);
-        symbol({r.x+105,r.y+32,150,150},picture,hot ? Ink::Mint : Ink::Seafoam);
-        text(r.x+26,r.y+207,27,title,hot ? Ink::Mint : Ink::Paper);
-        const float width=shortcut[1] ? 58.f : 30.f;
-        box({r.x+r.w-width-22,r.y+r.h-42,width,26},Ink::Background);
-        text(r.x+r.w-width-14,r.y+r.h-40,15,shortcut,Ink::Mint);
-        (void)detail;
+        const bool solo=picture==Glyph::Solo;
+        const Ink accent=hot || solo ? Ink::Mint : Ink::Seafoam;
+        panelBox(r,hot ? SurfaceKind::CardHot : SurfaceKind::Card,accent,10.f);
+        if (hot || solo) box({r.x+12,r.y,r.w-24,3},accent);
+        if (hot) frameAccent({r.x+5,r.y+5,r.w-10,r.h-10},Ink::Mint,true);
+        panelBox({r.x+95,r.y+26,170,146},SurfaceKind::Recessed,accent,10.f);
+        symbol({r.x+115,r.y+34,130,130},picture,hot ? Ink::Mint : Ink::Seafoam);
+        text(r.x+26,r.y+192,26,title,hot ? Ink::Mint : Ink::Paper);
+        if (detail && *detail) text(r.x+26,r.y+230,13,detail,Ink::Muted);
+        const float width=shortcut[1] ? 56.f : 30.f;
+        badge({r.x+r.w-width-22,r.y+r.h-44,width,26},shortcut,false);
     }
     void rules(district::MapKind kind,district::Mode selected,int limit) const {
-        box({374,164,532,416},Ink::Background);
-        text(406,187,30,"ルール設定",Ink::Paper);
+        panelBox({374,164,532,416},SurfaceKind::Modal,Ink::Mint,10.f);
+        box({406,184,4,30},Ink::Mint);
+        text(420,185,28,"ルール設定",Ink::Paper);
         action(closePanel,Glyph::Back,"戻る","Esc",Style::Quiet);
+        box({406,238,468,1},Ink::Grid);
         for (auto mode : {district::Mode::FreeForAll,district::Mode::Explore,district::Mode::CaptureBattery,district::Mode::Sabotage}) {
             if (!district::teamMode(mode) && district::mapMode(kind,mode)!=mode) continue;
             const auto r=modeButton(mode);const bool chosen=selected==mode;
-            box(r,chosen ? Ink::Teal : Ink::Panel);
-            if (chosen) box({r.x,r.y,r.w,4},Ink::Mint);
-            symbol({r.x+(r.w-54)*.5f,r.y+13,54,54},mode==district::Mode::Explore ? Glyph::Walk :
-                mode==district::Mode::CaptureBattery ? Glyph::Battery : mode==district::Mode::Sabotage ? Glyph::Trophy : Glyph::Target,chosen ? Ink::Mint : Ink::Paper);
-            text(r.x+8,r.y+79,16,mode==district::Mode::FreeForAll ? "撃ち合い" : mode==district::Mode::Explore ? "散策" :
-                mode==district::Mode::Sabotage ? "サボタージュ" : "電池を運ぶ",Ink::Paper);
-            if (chosen) symbol({r.x+r.w-25,r.y+7,18,18},Glyph::Check,Ink::Mint);
+            const bool hot=r.contains(mouseX,mouseY);
+            panelBox(r,chosen ? SurfaceKind::CardActive : hot ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,7.f);
+            if (chosen) box({r.x+8,r.y,r.w-16,3},Ink::Mint);
+            symbol({r.x+(r.w-48)*.5f,r.y+16,48,48},mode==district::Mode::Explore ? Glyph::Walk :
+                mode==district::Mode::CaptureBattery ? Glyph::Battery : mode==district::Mode::Sabotage ? Glyph::Trophy : Glyph::Target,
+                chosen || hot ? Ink::Mint : Ink::Paper);
+            centered({r.x+4,r.y+72,r.w-8,28},mode==district::Mode::FreeForAll ? "撃ち合い" : mode==district::Mode::Explore ? "散策" :
+                mode==district::Mode::Sabotage ? "サボタージュ" : "電池を運ぶ",15,chosen ? Ink::Mint : Ink::Paper);
+            if (chosen) symbol({r.x+r.w-24,r.y+8,16,16},Glyph::Check,Ink::Mint);
         }
         if (selected==district::Mode::Sabotage) {
-            symbol({412,404,35,35},Glyph::Sun,Ink::RedTeam);
-            symbol({456,409,24,24},Glyph::ChevronRight,Ink::Muted);
-            symbol({490,400,45,45},Glyph::Trophy,Ink::Orange);
-            symbol({545,409,24,24},Glyph::ChevronLeft,Ink::Muted);
-            symbol({580,404,35,35},Glyph::Moon,Ink::BlueTeam);
-            text(650,400,20,"5ラウンド先取",Ink::Paper);
-            text(650,431,16,"1ラウンド 2:00",Ink::Muted);
-            text(406,468,16,teamArenaName(district::teamArena(kind,selected)),Ink::Paper);
+            panelBox({406,392,468,96},SurfaceKind::Recessed,Ink::Orange,7.f);
+            symbol({422,408,34,34},Glyph::Sun,Ink::RedTeam);
+            symbol({464,413,22,22},Glyph::ChevronRight,Ink::Muted);
+            symbol({494,404,42,42},Glyph::Trophy,Ink::Orange);
+            symbol({544,413,22,22},Glyph::ChevronLeft,Ink::Muted);
+            symbol({574,408,34,34},Glyph::Moon,Ink::BlueTeam);
+            text(638,404,19,"5ラウンド先取",Ink::Paper);
+            text(638,432,14,"1ラウンド 2:00",Ink::Muted);
+            text(422,458,14,teamArenaName(district::teamArena(kind,selected)),Ink::Muted);
         } else if (selected==district::Mode::CaptureBattery) {
-            symbol({426,412,37,37},Glyph::House,Ink::RedTeam);
-            symbol({506,412,37,37},Glyph::ChevronLeft,Ink::Paper);
-            symbol({586,412,37,37},Glyph::Battery,Ink::BlueTeam);
-            symbol({666,412,37,37},Glyph::ChevronLeft,Ink::Paper);
-            symbol({746,412,37,37},Glyph::House,Ink::BlueTeam);
-            text(406,468,14,teamArenaName(district::teamArena(kind,selected)),Ink::Muted);
+            panelBox({406,392,468,96},SurfaceKind::Recessed,Ink::BlueTeam,7.f);
+            symbol({432,406,36,36},Glyph::House,Ink::RedTeam);
+            symbol({508,408,32,32},Glyph::ChevronLeft,Ink::Muted);
+            symbol({584,406,36,36},Glyph::Battery,Ink::BlueTeam);
+            symbol({660,408,32,32},Glyph::ChevronLeft,Ink::Muted);
+            symbol({736,406,36,36},Glyph::House,Ink::BlueTeam);
+            text(422,458,14,teamArenaName(district::teamArena(kind,selected)),Ink::Muted);
         }
         if (selected==district::Mode::FreeForAll) {
-            symbol({406,389,23,23},Glyph::Target,Ink::Mint);
-            symbol({764,389,23,23},Glyph::Timer,Ink::Muted);
-            text(797,392,17,"15:00",Ink::Paper);
+            symbol({406,391,22,22},Glyph::Target,Ink::Mint);
+            text(436,392,15,"勝利キル数",Ink::Muted);
+            symbol({766,391,22,22},Glyph::Timer,Ink::Muted);
+            text(796,392,16,"15:00",Ink::Paper);
             for (int i=0;i<int(district::killLimits.size());++i) {
                 char label[32];
                 std::snprintf(label,sizeof(label),"%d",district::killLimits[i]);
                 const char key[]{char('3'+i),0};
                 const auto r=killButton(i);
-                const auto ink=limit==district::killLimits[i] ? Ink::Background : Ink::Paper;
-                button(r,"",key,limit==district::killLimits[i] ? Style::Primary : Style::Normal);
-                for (int tick=0;tick<=i;++tick) symbol({r.x+10+20.f*tick,r.y+13,17,17},Glyph::Target,ink);
-                text(r.x+79,r.y+13,15,label,ink);
+                const bool chosen=limit==district::killLimits[i];
+                const auto ink=chosen ? Ink::Background : Ink::Paper;
+                button(r,"",key,chosen ? Style::Primary : Style::Normal);
+                for (int tick=0;tick<=i;++tick) symbol({r.x+10+19.f*tick,r.y+14,16,16},Glyph::Target,ink);
+                text(r.x+76,r.y+12,16,label,ink);
             }
         }
         if (selected==district::Mode::Explore) {
-            symbol({489,408,46,46},Glyph::Walk,Ink::Mint);
-            symbol({616,408,46,46},Glyph::Pin,Ink::Seafoam);
-            symbol({743,408,46,46},Glyph::View,Ink::Mint);
+            panelBox({406,392,468,96},SurfaceKind::Recessed,Ink::Mint,7.f);
+            symbol({486,416,44,44},Glyph::Walk,Ink::Mint);
+            symbol({618,416,44,44},Glyph::Pin,Ink::Seafoam);
+            symbol({750,416,44,44},Glyph::View,Ink::Mint);
         }
         action(applyRules,Glyph::Check,"決定","Enter",Style::Primary);
     }
     void startMenu(const char* notice,const char* version,const char* player) const {
-        text(80,39,28,gameTitle,Ink::Paper);
-        text(290,49,16,version,Ink::Muted);
+        drawHero(.76f);
+        panelBox({0,0,1280,104},SurfaceKind::HudGlass,Ink::Mint,0.f);
+        box({80,40,4,30},Ink::Mint);
+        text(96,38,30,gameTitle,Ink::Paper);
+        panelBox({292,44,174,26},SurfaceKind::Recessed,Ink::Mint,5.f);
+        centered({292,44,174,26},version,13,Ink::Muted);
         action(settingsStart,Glyph::Settings,"設定","O",Style::Quiet);
         action(profileStart,Glyph::Person,"プレイヤー","P",Style::Quiet);
         action(equipmentStart,Glyph::Equipment,"装備","E",Style::Quiet);
         quit(quitStart);
-        box({80,114,1120,1},Ink::Grid);
-        text(80,155,36,"プレイ",Ink::Paper);
-        entryChoice(soloEntry,"ひとりで遊ぶ","","Enter",Glyph::Solo);
-        entryChoice(hostEntry,"部屋を作る","","H",Glyph::Host);
-        entryChoice(joinEntry,"部屋に入る","","J",Glyph::Join);
-        symbol({80,559,26,26},Glyph::Person,Ink::Mint);
-        text(118,562,18,player,Ink::Mint);
-        if (*notice) text(80,612,18,notice,Ink::Orange);
+        box({0,104,1280,1},Ink::Grid);
+        box({80,103,180,2},Ink::Mint);
+        text(80,136,12,"SELECT MODE",Ink::Mint);
+        text(80,156,36,"プレイ",Ink::Paper);
+        entryChoice(soloEntry,"ひとりで遊ぶ","ソロ対戦・街の散策","Enter",Glyph::Solo);
+        entryChoice(hostEntry,"部屋を作る","オンラインルームを作成","H",Glyph::Host);
+        entryChoice(joinEntry,"部屋に入る","招待コードで合流","J",Glyph::Join);
+        panelBox({80,550,310,46},SurfaceKind::HudGlass,Ink::Mint,8.f);
+        box({80,558,3,30},Ink::Mint);
+        symbol({96,561,24,24},Glyph::Person,Ink::Mint);
+        text(132,562,17,player,Ink::Paper);
+        if (*notice) {
+            panelBox({80,610,560,42},SurfaceKind::Toast,Ink::Orange,7.f);
+            symbol({96,620,22,22},Glyph::Warning,Ink::Orange);
+            text(128,621,16,notice,Ink::Orange);
+        }
     }
     void lobbyRow(Rect r,const char* title,const char* value,const char* key,Glyph picture=Glyph::Target,int avatar=-2,bool map=false) const {
         const bool editable=*key!=0;
+        const bool hot=editable && r.contains(mouseX,mouseY);
+        panelBox(r,editable ? (hot ? SurfaceKind::CardHot : SurfaceKind::Card) : SurfaceKind::Recessed,Ink::Mint,7.f);
         if (editable) {
-            button(r,"",key,Style::Quiet);
-        } else {
-            box(r,Ink::Background);
+            const float kw=key[1] ? 38.f : 24.f;
+            badge({r.x+r.w-kw-12.f,r.y+(r.h-24.f)*.5f,kw,24.f},key,false);
         }
-        if(avatar>=-1) characterArt({r.x+7,r.y+5,49,r.h-10},avatar);
-        else if(map) {mapArt({r.x+7,r.y+5,49,r.h-10});symbol({r.x+37,r.y+29,21,25},Glyph::Pin,Ink::Mint);}
-        else symbol({r.x+12,r.y+10,38,38},picture,editable ? Ink::Mint : Ink::Muted);
-        text(r.x+64,r.y+7,13,title,Ink::Muted);
-        text(r.x+64,r.y+28,18,value,Ink::Paper);
+        if(avatar>=-1) {
+            box({r.x+7,r.y+5,48,r.h-10},Ink::Grid);
+            characterArt({r.x+8,r.y+6,46,r.h-12},avatar);
+        }
+        else if(map) {
+            box({r.x+7,r.y+5,48,r.h-10},Ink::Grid);
+            mapArt({r.x+8,r.y+6,46,r.h-12});
+            symbol({r.x+37,r.y+29,21,25},Glyph::Pin,Ink::Mint);
+        }
+        else {
+            panelBox({r.x+8,r.y+7,44,r.h-14},SurfaceKind::Recessed,Ink::Mint,6.f);
+            symbol({r.x+14,r.y+(r.h-30)*.5f,32,30},picture,editable ? Ink::Mint : Ink::Muted);
+        }
+        text(r.x+66,r.y+8,12,title,Ink::Muted);
+        text(r.x+66,r.y+28,17,value,hot ? Ink::Mint : Ink::Paper);
     }
     void lobby(bool solo,bool master,district::Mode mode,int limit,int character,const char* location,
                int players,const char* notice,bool districtReady=true,bool retry=false) const {
         const bool teams=!solo && district::teamMode(mode);
         const auto& controls=teams ? teamLobby : standardLobby;
         if (teams) {
-            box({52,43,1176,607},Ink::Background);
-            text(80,63,32,"チームロビー",Ink::Paper);
+            panelBox({52,43,1176,607},SurfaceKind::Panel,Ink::Mint,10.f);
+            box({80,66,4,28},Ink::Mint);
+            text(94,63,30,"チームロビー",Ink::Paper);
             char seats[48];
             std::snprintf(seats,sizeof(seats),"参加者  %d / %d 人",players,district::maxPlayers);
-            text(308,75,18,seats,Ink::Muted);
+            panelBox({316,66,182,30},SurfaceKind::Recessed,Ink::Mint,6.f);
+            centered({316,66,182,30},seats,15,Ink::Muted);
         } else {
-            box({704,64,530,592},Ink::Background);
-            text(738,93,34,solo ? "ソロ" : "オンラインロビー",Ink::Paper);
+            panelBox({704,64,530,592},SurfaceKind::Panel,Ink::Mint,10.f);
+            box({738,96,4,30},Ink::Mint);
+            text(752,93,32,solo ? "ソロ" : "オンラインロビー",Ink::Paper);
         }
         const bool edit=solo || master;
         action(teams ? equipmentTeam : equipmentLobby,Glyph::Equipment,"装備","E",Style::Quiet);
@@ -361,37 +465,37 @@ struct Canvas {
         const auto rule=controls.rules;
         if(mode==district::Mode::FreeForAll) {
             char goal[20];std::snprintf(goal,sizeof(goal),"%d",limit);
-            symbol({rule.x+64,rule.y+32,18,18},Glyph::Target,Ink::Mint);text(rule.x+90,rule.y+28,21,goal,Ink::Paper);
-            symbol({rule.x+150,rule.y+32,18,18},Glyph::Timer,Ink::Muted);text(rule.x+177,rule.y+29,19,"15:00",Ink::Paper);
+            symbol({rule.x+66,rule.y+31,18,18},Glyph::Target,Ink::Mint);text(rule.x+92,rule.y+27,20,goal,Ink::Paper);
+            symbol({rule.x+150,rule.y+31,18,18},Glyph::Timer,Ink::Muted);text(rule.x+176,rule.y+28,18,"15:00",Ink::Paper);
         } else if(mode==district::Mode::Sabotage) {
-            text(rule.x+64,rule.y+28,19,"サボタージュ",Ink::Paper);
-            symbol({rule.x+202,rule.y+32,19,19},Glyph::Trophy,Ink::Orange);
-            text(rule.x+228,rule.y+29,17,"5",Ink::Paper);
+            text(rule.x+66,rule.y+28,18,"サボタージュ",Ink::Paper);
+            symbol({rule.x+202,rule.y+31,19,19},Glyph::Trophy,Ink::Orange);
+            text(rule.x+228,rule.y+28,17,"5",Ink::Paper);
         } else if(mode==district::Mode::CaptureBattery) {
-            symbol({rule.x+64,rule.y+30,23,23},Glyph::Sun,Ink::RedTeam);
-            symbol({rule.x+95,rule.y+32,17,18},Glyph::ChevronLeft,Ink::Muted);
-            symbol({rule.x+120,rule.y+30,24,23},Glyph::Battery,Ink::BlueTeam);
-            symbol({rule.x+153,rule.y+32,17,18},Glyph::ChevronLeft,Ink::Muted);
-            symbol({rule.x+178,rule.y+30,23,23},Glyph::Moon,Ink::BlueTeam);
+            symbol({rule.x+66,rule.y+30,22,22},Glyph::Sun,Ink::RedTeam);
+            symbol({rule.x+96,rule.y+32,16,17},Glyph::ChevronLeft,Ink::Muted);
+            symbol({rule.x+120,rule.y+30,23,22},Glyph::Battery,Ink::BlueTeam);
+            symbol({rule.x+152,rule.y+32,16,17},Glyph::ChevronLeft,Ink::Muted);
+            symbol({rule.x+176,rule.y+30,22,22},Glyph::Moon,Ink::BlueTeam);
         } else {
-            symbol({rule.x+64,rule.y+30,23,23},Glyph::Walk,Ink::Mint);
-            symbol({rule.x+101,rule.y+30,23,23},Glyph::View,Ink::Paper);
-            symbol({rule.x+138,rule.y+30,23,23},Glyph::Fly,Ink::Seafoam);
+            symbol({rule.x+66,rule.y+30,22,22},Glyph::Walk,Ink::Mint);
+            symbol({rule.x+102,rule.y+30,22,22},Glyph::View,Ink::Paper);
+            symbol({rule.x+138,rule.y+30,22,22},Glyph::Fly,Ink::Seafoam);
         }
         lobbyRow(controls.character,"キャラ",playable::characters[character].name,"B",Glyph::Person,character);
         lobbyRow(controls.location,edit ? "出発地点" : "部屋の地図",location,"M",Glyph::Pin,-2,true);
         if (!solo && !teams) {
             char count[48];
-            std::snprintf(count,sizeof(count),"参加者   %d / %d",players,district::maxPlayers);
+            std::snprintf(count,sizeof(count),"参加者  %d / %d",players,district::maxPlayers);
             action(members,Glyph::People,count,"T",Style::Quiet);
         }
         if (!solo && master) action(controls.invite,Glyph::Copy,"招待をコピー","C",Style::Quiet);
-        if (*notice) text(teams ? 80.f : 738.f,teams ? 558.f : 451.f,16,notice,Ink::Orange);
+        if (*notice) text(teams ? 80.f : 738.f,teams ? 558.f : 451.f,15,notice,Ink::Orange);
         if (edit) action(start,districtReady ? Glyph::Play : Glyph::Waiting,solo ? "出発する" : districtReady ? "スタート" : "準備中",
                          districtReady ? "Enter" : "",districtReady ? Style::Primary : Style::Disabled);
         else if (retry) action(start,Glyph::Retry,"再読み込み","Enter",Style::Primary);
         else action(start,Glyph::Waiting,"スタート待ち","",Style::Disabled);
-        if (teams) box({80,583,1120,1},Ink::Grid);
+        if (teams) box({80,581,1120,1},Ink::Grid);
         else box({738,574,462,1},Ink::Grid);
         action(leaveLobby,Glyph::Back,"戻る","Esc",Style::Quiet);
         action(settingsHome,Glyph::Settings,"設定","O",Style::Quiet);
@@ -399,19 +503,19 @@ struct Canvas {
     }
     void location(district::MapKind kind,bool editable,bool teamGates=false) const {
         const bool workshop=kind==district::MapKind::NightWorkshop, scan=kind==district::MapKind::ScanRoom;
-        // Cached district selectors can still have a title baked into this row.
-        box({0,28,494,60},Ink::Background);
-        text(52,45,24,gameTitle,Ink::Paper);
-        box({0,215,494,505},Ink::Background);
+        panelBox({0,24,494,68},SurfaceKind::Panel,Ink::Mint,0.f);
+        box({52,44,4,26},Ink::Mint);
+        text(66,43,24,gameTitle,Ink::Paper);
+        panelBox({0,212,494,508},SurfaceKind::Panel,Ink::Mint,0.f);
         const bool expo=kind==district::MapKind::OsakaExpo;
         const bool apartment=kind==district::MapKind::Apartment;
         const bool factory=kind==district::MapKind::Factory;
         const bool garden=kind==district::MapKind::FountainGarden;
         const bool cast=kind==district::MapKind::Cast;
-        text(52,243,20,workshop ? "真夜中の天文室　96 m × 96 m" : scan ? "スキャンルーム" :
+        text(52,238,20,workshop ? "真夜中の天文室　96 m × 96 m" : scan ? "スキャンルーム" :
              expo ? "大阪・関西万博　2 km × 2 km" : apartment ? apartmentName : factory ? "トイキャスト工場　96 m × 64 m" :
              garden ? "泉の宮廷庭園　96 m × 64 m" : cast ? "キャスト（ビルダー製）" : "地図をクリックして出発地点を選択",Ink::Paper);
-        if (expo) text(52,278,15,"出典　国土交通省 PLATEAU（2025年度）・非営利利用",Ink::Muted);
+        if (expo) text(52,272,14,"出典　国土交通省 PLATEAU（2025年度）・非営利利用",Ink::Muted);
         if (editable) {
             action(defaultLocation,teamGates ? Glyph::Check : Glyph::Play,teamGates ? "このマップを選ぶ" : "ここから出発","Enter",Style::Primary);
             action(worldMap,Glyph::Globe,"世界地図","P");
@@ -427,28 +531,33 @@ struct Canvas {
     }
     template<class Portrait>
     void characters(int selected,Portrait portrait) const {
-        box({80,104,1120,464},Ink::Background);
-        text(104,121,31,"操作キャラを選ぶ",Ink::Paper);
+        panelBox({80,104,1120,464},SurfaceKind::Modal,Ink::Mint,10.f);
+        box({104,124,4,30},Ink::Mint);
+        text(118,121,30,"操作キャラを選ぶ",Ink::Paper);
         action(closeCharacters,Glyph::Back,"戻る","Esc",Style::Quiet);
+        box({104,174,1072,1},Ink::Grid);
         for (int i=0;i<int(playable::characters.size());++i) {
             const Rect r=characterCard(i);
             const bool active=i==selected;
-            box(r,active || r.contains(mouseX,mouseY) ? Ink::Mint : Ink::Grid);
-            box({r.x+3,r.y+3,r.w-6,r.h-6},Ink::Panel);
-            portrait({r.x+3,r.y+3,r.w-6,274},i);
-            text(r.x+15,r.y+290,24,playable::characters[i].name,active ? Ink::Mint : Ink::Paper);
+            const bool hot=r.contains(mouseX,mouseY);
+            panelBox(r,active ? SurfaceKind::CardActive : hot ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,8.f);
+            portrait({r.x+4,r.y+4,r.w-8,274},i);
             if (active) {
-                box({r.x+r.w-45,r.y+10,32,32},Ink::Mint);
-                symbol({r.x+r.w-41,r.y+14,24,24},Glyph::Check,Ink::Background);
+                box({r.x+4,r.y+4,r.w-8,3},Ink::Mint);
+                panelBox({r.x+r.w-44,r.y+12,32,32},SurfaceKind::Primary,Ink::Mint,6.f);
+                symbol({r.x+r.w-40,r.y+16,24,24},Glyph::Check,Ink::Background);
             }
+            text(r.x+16,r.y+292,23,playable::characters[i].name,active || hot ? Ink::Mint : Ink::Paper);
             const char shortcut[]={char('1'+i),0};
-            text(r.x+r.w-34,r.y+294,19,shortcut,Ink::Muted);
+            badge({r.x+r.w-40,r.y+294,26,26},shortcut,false);
         }
     }
     void panel(const char* title,bool wide=false) const {
-        box({408,132,wide ? 780.f : 464.f,442},Ink::Background);
-        box({448,162,36,4},Ink::Mint);
-        text(448,181,32,title,Ink::Paper);
+        const float w=wide ? 780.f : 464.f;
+        panelBox({408,132,w,442},SurfaceKind::Modal,Ink::Mint,10.f);
+        box({448,176,4,30},Ink::Mint);
+        text(462,175,30,title,Ink::Paper);
+        box({448,220,w-80,1},Ink::Grid);
     }
     void ranking(Scores rows,int count,float x,float y) const {
         sortByKills(rows,count);
@@ -456,48 +565,50 @@ struct Canvas {
         int rank=0;
         for (int i=0;i<count;++i) {
             if (i==0 || district::placement(rows[i].points,rows[i].deaths)!=district::placement(rows[i-1].points,rows[i-1].deaths)) rank=i+1;
-            const float left=x+(wide ? (i/5)*366.f : 0.f),top=y+(wide ? 21.f*(i%5) : 26.f*i);
+            const float left=x+(wide ? (i/5)*366.f : 0.f),top=y+(wide ? 22.f*(i%5) : 28.f*i);
             const auto ink=rows[i].local ? Ink::Mint : Ink::Paper;
+            if (rows[i].local) panelBox({left-6,top-2,wide ? 330.f : 384.f,24},SurfaceKind::CardActive,Ink::Mint,4.f);
             char line[96];
-            symbol({left,top+1,17,17},rank==1 ? Glyph::Trophy : Glyph::Person,ink);
+            symbol({left,top+2,17,17},rank==1 ? Glyph::Trophy : Glyph::Person,ink);
             std::snprintf(line,sizeof(line),"%d  %s%s",rank,rows[i].name,rows[i].local ? "（自分）" : "");
             const float nameSize=std::min(16.f,(wide ? 211.f : 226.f)/std::max(1,FString(UTF8_TO_TCHAR(line)).Len()));
             text(left+25,top,nameSize,line,ink);
-            symbol({left+(wide ? 248.f : 263.f),top+2,14,14},Glyph::Target,Ink::Muted);
+            symbol({left+(wide ? 248.f : 263.f),top+3,14,14},Glyph::Target,Ink::Muted);
             std::snprintf(line,sizeof(line),"%d",rows[i].points);
             text(left+(wide ? 270.f : 285.f),top,17,line,ink);
         }
     }
     void scoreboard(Scores rows,int count) const {
         sortByKills(rows,count);
-        const float height=104.f+32.f*count, top=(720-height)*.5f;
-        box({304,top,672,height},Ink::Background);
-        box({304,top,4,42},Ink::Mint);
-        text(329,top+9,24,"スコアボード",Ink::Paper);
+        const float height=108.f+34.f*count, top=(720-height)*.5f;
+        panelBox({304,top,672,height},SurfaceKind::Modal,Ink::Mint,10.f);
+        box({326,top+14,4,24},Ink::Mint);
+        text(340,top+11,23,"スコアボード",Ink::Paper);
+        panelBox({318,top+48,644,30},SurfaceKind::Recessed,Ink::Mint,5.f);
         constexpr float columns[]={329,390,648,728,804,888};
         const char* headings[]={"#","プレイヤー","キル","デス","K/D","Ping"};
         constexpr Glyph headingsArt[]={Glyph::Trophy,Glyph::People,Glyph::Target,Glyph::Skull,Glyph::Accuracy,Glyph::Network};
-        for (int j=0;j<6;++j) {symbol({columns[j],top+52,20,20},headingsArt[j],Ink::Muted);text(columns[j]+26,top+55,11,headings[j],Ink::Muted);}
+        for (int j=0;j<6;++j) {symbol({columns[j],top+54,18,18},headingsArt[j],Ink::Muted);text(columns[j]+24,top+56,11,headings[j],Ink::Muted);}
         int mostKills=1,mostDeaths=1;
         for(int i=0;i<count;++i) {mostKills=std::max(mostKills,rows[i].points);mostDeaths=std::max(mostDeaths,rows[i].deaths);}
         int rank=0;
         for (int i=0;i<count;++i) {
             const auto& row=rows[i];
-            const float y=top+84+32*i;
+            const float y=top+86+34*i;
             if (i==0 || district::placement(row.points,row.deaths)!=district::placement(rows[i-1].points,rows[i-1].deaths)) rank=i+1;
-            if (row.local) box({317,y-3,646,31},Ink::Panel);
-            box({317,y-4,646,1},Ink::Grid);
+            if (row.local) panelBox({318,y-3,644,32},SurfaceKind::CardActive,Ink::Mint,5.f);
+            else if (i%2==1) panelBox({318,y-3,644,32},SurfaceKind::Recessed,Ink::Grid,4.f);
             const auto ink=row.local ? Ink::Mint : Ink::Paper;
             char value[80];
-            std::snprintf(value,sizeof(value),"%d",rank); text(columns[0],y,17,value,ink);
+            std::snprintf(value,sizeof(value),"%d",rank); text(columns[0],y+1,17,value,ink);
             std::snprintf(value,sizeof(value),"%s%s",row.name,row.local ? "（自分）" : "");
-            text(columns[1],y,std::min(18.f,235.f/std::max(1,FString(UTF8_TO_TCHAR(value)).Len())),value,ink);
-            box({columns[2],y+24,56.f*row.points/mostKills,3},Ink::Mint);
-            box({columns[3],y+24,56.f*row.deaths/mostDeaths,3},Ink::Orange);
-            std::snprintf(value,sizeof(value),"%d",row.points); text(columns[2],y,18,value,ink);
-            std::snprintf(value,sizeof(value),"%d",row.deaths); text(columns[3],y,18,value,ink);
+            text(columns[1],y+1,std::min(17.f,235.f/std::max(1,FString(UTF8_TO_TCHAR(value)).Len())),value,ink);
+            meter({columns[2],y+24,56.f,3},float(row.points)/mostKills,Ink::Mint,1);
+            meter({columns[3],y+24,56.f,3},float(row.deaths)/mostDeaths,Ink::Orange,1);
+            std::snprintf(value,sizeof(value),"%d",row.points); text(columns[2],y+1,17,value,ink);
+            std::snprintf(value,sizeof(value),"%d",row.deaths); text(columns[3],y+1,17,value,ink);
             std::snprintf(value,sizeof(value),"%.2f",double(row.points)/std::max(1,row.deaths));
-            text(columns[4],y,18,value,ink);
+            text(columns[4],y+1,17,value,ink);
             if (row.ping>=0) std::snprintf(value,sizeof(value),"%d ms",row.ping);
             text(columns[5],y+1,16,row.ping>=0 ? value : "-",ink);
         }
@@ -507,13 +618,14 @@ struct Canvas {
         const auto& scores=rounds ? game.sabotage.wins : game.battery.captures;
         const int target=rounds ? district::SabotageMatch::target : district::BatteryMatch::target;
         for(int side=0;side<2;++side) {
-            const float left=x+side*186.f;const auto color=side ? Ink::BlueTeam : Ink::RedTeam;
-            symbol({left,y,31,31},side ? Glyph::Moon : Glyph::Sun,color);
-            symbol({left+42,y+3,28,26},rounds ? Glyph::Trophy : Glyph::Battery,color);
+            const float left=x+side*196.f;const auto color=side ? Ink::BlueTeam : Ink::RedTeam;
+            panelBox({left-8,y-8,176,66},SurfaceKind::Recessed,color,7.f);
+            symbol({left,y,30,30},side ? Glyph::Moon : Glyph::Sun,color);
+            symbol({left+40,y+3,26,25},rounds ? Glyph::Trophy : Glyph::Battery,color);
             const int count=scores[side];char score[16];std::snprintf(score,sizeof(score),"%d",count);
-            text(left+85,y-1,27,score,Ink::Paper);
-            meter({left,y+40,150,7},float(count)/target,color,target);
-            if(finished && count>scores[1-side]) symbol({left+123,y+4,25,25},Glyph::Trophy,Ink::Orange);
+            text(left+82,y-1,26,score,Ink::Paper);
+            meter({left,y+40,154,7},float(count)/target,color,target);
+            if(finished && count>scores[1-side]) symbol({left+123,y+4,24,24},Glyph::Trophy,Ink::Orange);
         }
     }
     void solo(const district::Round& game,const char* player="プレイヤー") const {
@@ -522,7 +634,7 @@ struct Canvas {
         const int count=game.mode==district::Mode::FreeForAll ? 3 : 0;
         panel("一時停止");
         action(settingsRound,Glyph::Settings,"設定","O",Style::Quiet);
-        if (count) ranking(rows,count,448,242);
+        if (count) ranking(rows,count,448,240);
         else if (district::teamMode(game.mode)) teamResult(game,448,250,false);
         else text(448,250,20,"散策",Ink::Mint);
         action(primary,Glyph::Play,"再開","Enter",Style::Primary);
@@ -530,20 +642,18 @@ struct Canvas {
         quit(quitRound);
     }
     void keyPicture(Rect r,const char* label,bool active=false) const {
-        box(r,active ? Ink::Mint : Ink::Grid);
-        box({r.x+1,r.y+1,r.w-2,r.h-4},active ? Ink::Mint : Ink::Panel);
-        text(r.x+5,r.y+(r.h-13)*.5f,13,label,active ? Ink::Background : Ink::Paper);
+        badge(r,label,active);
     }
     void controlPicture(Rect r,EPlayAction command,Ink color=Ink::Paper) const {
         if (command>=EPlayAction::Weapon1 && command<=EPlayAction::Weapon7) weaponArt(r,int(command)-int(EPlayAction::Weapon1));
         else symbol(r,actionGlyph(command),color);
     }
     void switchControl(Rect r,bool on,const char* key) const {
-        box(r,r.contains(mouseX,mouseY) ? Ink::Teal : Ink::Panel);
-        box({r.x+8,r.y+13,79,32},on ? Ink::Mint : Ink::Grid);
+        panelBox(r,r.contains(mouseX,mouseY) ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,6.f);
+        panelBox({r.x+8,r.y+13,79,32},on ? SurfaceKind::Primary : SurfaceKind::Recessed,Ink::Mint,12.f);
         const float x=r.x+(on ? 54.f : 12.f);
-        box({x,r.y+17,25,24},Ink::Paper);
-        symbol({x+4,r.y+21,17,16},on ? Glyph::Check : Glyph::Close,Ink::Background);
+        panelBox({x,r.y+17,25,24},SurfaceKind::Card,Ink::Paper,8.f);
+        symbol({x+4,r.y+21,17,16},on ? Glyph::Check : Glyph::Close,on ? Ink::Mint : Ink::Muted);
         if (*key) keyPicture({r.x+94,r.y+19,20,23},key);
     }
     void settingsChoice(Rect r,bool active,const char* label,const char* key) const {
@@ -553,25 +663,29 @@ struct Canvas {
     void displayControls(const DisplaySettings& display) const {
         text(300,435,20,"モーションブラー",Ink::Paper);
         settingsChoice(blurToggle,display.motionBlur,display.motionBlur ? "オン" : "オフ","B");
-        text(300,494,21,"FPS上限",Ink::Paper);
+        text(300,494,20,"FPS上限",Ink::Paper);
         const float limit=display.frameLimit();
         for(int i=0;i<int(frameLimits.size());++i) {
             char label[16];
             std::snprintf(label,sizeof(label),"%d",frameLimits[i]);
             const auto r=frameLimitButton(i);const bool active=limit==frameLimits[i];
-            box(r,active ? Ink::Mint : r.contains(mouseX,mouseY) ? Ink::Teal : Ink::Panel);
-            text(r.x+13,r.y+5,17,frameLimits[i] ? label : "無制限",active ? Ink::Background : Ink::Paper);
+            const bool hot=r.contains(mouseX,mouseY);
+            panelBox(r,active ? SurfaceKind::Primary : hot ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,5.f);
+            text(r.x+13,r.y+5,16,frameLimits[i] ? label : "無制限",active ? Ink::Background : hot ? Ink::Mint : Ink::Paper);
             if(active) symbol({r.x+r.w-25,r.y+7,17,17},Glyph::Check,Ink::Background);
         }
-        text(300,604,21,"FPS表示",Ink::Paper);
+        text(300,604,20,"FPS表示",Ink::Paper);
         settingsChoice(fpsToggle,display.showFps,display.showFps ? "オン" : "オフ","V");
     }
     void graphics(const MouseSettings& prefs,const DisplaySettings& display) const;
     void settings(const MouseSettings& prefs,const DisplaySettings& display,const char* version,const FMapwarBindings* controls=nullptr) const {
-        box({260,24,760,680},Ink::Background);
-        text(300,57,32,"設定",Ink::Paper);text(516,72,15,version,Ink::Muted);
-        box({300,106,680,1},Ink::Grid);
-        text(300,140,21,"スコープ操作",Ink::Paper);
+        panelBox({254,22,772,684},SurfaceKind::Modal,Ink::Mint,10.f);
+        symbol({300,54,32,32},Glyph::Settings,Ink::Mint);
+        text(344,53,30,"設定",Ink::Paper);
+        panelBox({506,61,168,26},SurfaceKind::Recessed,Ink::Mint,5.f);
+        centered({506,61,168,26},version,13,Ink::Muted);
+        box({300,104,680,1},Ink::Grid);
+        text(300,140,20,"スコープ操作",Ink::Paper);
         settingsChoice(rifleToggle,!prefs.holdRifleScope,"クリックで切替","1");
         settingsChoice(rifleHold,prefs.holdRifleScope,"押している間","2");
         const char* zoom="右クリック";
@@ -579,33 +693,38 @@ struct Canvas {
             const auto key=controls->Key(EPlayAction::Zoom);
             zoom=key==EKeys::LeftMouseButton ? "左クリック" : key==EKeys::RightMouseButton ? "右クリック" : controls->Label(EPlayAction::Zoom);
         }
-        text(514,189,14,zoom,Ink::Muted);
-        box({300,218,680,1},Ink::Grid);
-        text(300,240,21,"マウス感度",Ink::Paper);
-        char label[64];std::snprintf(label,sizeof(label),"%d%%",prefs.percent);text(898,234,25,label,Ink::Mint);
+        text(514,187,13,zoom,Ink::Muted);
+        box({300,216,680,1},Ink::Grid);
+        text(300,240,20,"マウス感度",Ink::Paper);
+        char label[64];std::snprintf(label,sizeof(label),"%d%%",prefs.percent);
+        panelBox({888,232,92,32},SurfaceKind::Recessed,Ink::Mint,6.f);
+        centered({888,232,92,32},label,21,Ink::Mint);
         button(slower,"−","",prefs.percent==prefs.minimum ? Style::Disabled : Style::Normal);
         button(faster,"+","",prefs.percent==prefs.maximum ? Style::Disabled : Style::Normal);
         const float fraction=float(prefs.percent-prefs.minimum)/(prefs.maximum-prefs.minimum);
         const float middle=sensitivityTrack.y+sensitivityTrack.h*.5f,thumb=sensitivityTrack.x+fraction*sensitivityTrack.w;
-        box({sensitivityTrack.x,middle-3,sensitivityTrack.w,6},Ink::Grid);
-        box({sensitivityTrack.x,middle-3,thumb-sensitivityTrack.x,6},Ink::Mint);
-        box({thumb-5,middle-13,10,26},Ink::Paper);
-        text(570,326,13,"25%",Ink::Muted);text(937,326,13,"300%",Ink::Muted);
+        meter({sensitivityTrack.x,middle-4,sensitivityTrack.w,8},fraction,Ink::Mint,1);
+        const bool thumbHot=sensitivityTrack.contains(mouseX,mouseY) || prefs.dragging;
+        panelBox({thumb-8,middle-13,16,26},thumbHot ? SurfaceKind::PrimaryHot : SurfaceKind::Primary,Ink::Mint,5.f);
+        box({thumb-2,middle-6,4,12},Ink::Background);
+        text(570,324,12,"25%",Ink::Muted);text(937,324,12,"300%",Ink::Muted);
         button(resetSensitivity,"感度を標準（100%）に戻す","R",prefs.percent==prefs.standard ? Style::Disabled : Style::Quiet);
-        box({300,410,680,1},Ink::Grid);
+        box({300,408,680,1},Ink::Grid);
         displayControls(display);
         action(openBindings,Glyph::Keyboard,"キー割り当て","K");
         action(openGraphics,Glyph::Monitor,"グラフィック","G");
         action(closeSettings,Glyph::Back,"戻る","Esc",Style::Primary);
         if(prefs.saveFailed || display.saveFailed) {
-            symbol({762,69,21,21},Glyph::Warning,Ink::Orange);text(790,69,15,"保存できませんでした",Ink::Orange);
+            symbol({762,64,21,21},Glyph::Warning,Ink::Orange);text(790,64,15,"保存できませんでした",Ink::Orange);
         }
     }
     void bindings(const FMapwarBindings& keys) const {
-        box({191,35,898,651},Ink::Grid);box({192,36,896,649},Ink::Background);
-        text(228,57,32,"キー割り当て",Ink::Paper);
-        text(228,106,17,"移動・視点",Ink::Mint);text(657,106,17,"攻撃・武器",Ink::Mint);
-        box({228,140,395,1},Ink::Grid);box({657,140,395,1},Ink::Grid);
+        panelBox({188,30,904,660},SurfaceKind::Modal,Ink::Mint,10.f);
+        symbol({228,54,32,32},Glyph::Keyboard,Ink::Mint);
+        text(272,53,30,"キー割り当て",Ink::Paper);
+        box({228,108,3,18},Ink::Mint); text(240,105,16,"移動・視点",Ink::Mint);
+        box({657,108,3,18},Ink::Mint); text(669,105,16,"攻撃・武器",Ink::Mint);
+        box({228,136,395,1},Ink::Grid);box({657,136,395,1},Ink::Grid);
         const auto keyName=[&](EPlayAction command) -> const char* {
             const auto key=keys.Key(command);
             if(key==EKeys::LeftMouseButton) return "左クリック";
@@ -618,28 +737,30 @@ struct Canvas {
         for(int i=0;i<keys.Count;++i) {
             const auto r=bindingRow(i);const auto command=EPlayAction(i);
             const bool active=keys.Selected==i,listen=active && keys.Listening;
-            box(r,active ? Ink::Mint : r.contains(mouseX,mouseY) ? Ink::Teal : Ink::Panel);
-            if(active) box({r.x+2,r.y+2,r.w-4,r.h-4},Ink::Teal);
-            controlPicture({r.x+7,r.y+5,25,21},command,active ? Ink::Mint : Ink::Muted);
-            text(r.x+42,r.y+6,17,keys.ActionName(command),Ink::Paper);
+            const bool hot=r.contains(mouseX,mouseY);
+            panelBox(r,active ? SurfaceKind::CardActive : hot ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,5.f);
+            controlPicture({r.x+8,r.y+5,24,20},command,active || hot ? Ink::Mint : Ink::Muted);
+            text(r.x+42,r.y+6,16,keys.ActionName(command),Ink::Paper);
             const Rect value{r.x+239,r.y+3,148,24};
-            box(value,listen ? Ink::Mint : Ink::Background);
+            panelBox(value,listen ? SurfaceKind::Primary : SurfaceKind::Keycap,Ink::Mint,4.f);
             if(listen) {
                 symbol({value.x+7,value.y+3,18,18},Glyph::Keyboard,Ink::Background);
                 text(value.x+34,value.y+3,14,"キーを押す",Ink::Background);
-            } else text(value.x+9,value.y+3,15,keyName(command),keys.Key(command).IsValid() ? Ink::Mint : Ink::Muted);
+            } else text(value.x+10,value.y+3,14,keyName(command),keys.Key(command).IsValid() ? Ink::Mint : Ink::Muted);
         }
         using Feedback=FMapwarBindings::Feedback;
         if(keys.Result!=Feedback::None && !keys.Notice.empty()) {
             const bool failed=keys.Result==Feedback::Failed;
-            symbol({228,553,22,22},failed ? Glyph::Warning : keys.Result==Feedback::Swapped ? Glyph::Swap : Glyph::Check,failed ? Ink::Orange : Ink::Mint);
-            text(262,554,15,keys.Notice.c_str(),failed ? Ink::Orange : Ink::Paper);
+            panelBox({228,548,824,36},SurfaceKind::Toast,failed ? Ink::Orange : Ink::Mint,6.f);
+            symbol({242,555,22,22},failed ? Glyph::Warning : keys.Result==Feedback::Swapped ? Glyph::Swap : Glyph::Check,failed ? Ink::Orange : Ink::Mint);
+            text(274,557,15,keys.Notice.c_str(),failed ? Ink::Orange : Ink::Paper);
         } else {
-            text(228,554,15,keys.Listening ? "使いたいキーを押してください。Escで中止。" : "変更する操作をクリックし、使いたいキーを押してください。",Ink::Paper);
-            if(keys.Listening) symbol({1020,553,23,23},Glyph::Waiting,Ink::Mint);
+            panelBox({228,548,824,36},SurfaceKind::Recessed,Ink::Mint,6.f);
+            text(242,557,14,keys.Listening ? "使いたいキーを押してください。Escで中止。" : "変更する操作をクリックし、使いたいキーを押してください。",Ink::Muted);
+            if(keys.Listening) symbol({1016,554,23,23},Glyph::Waiting,Ink::Mint);
         }
-        button(resetBindings,"標準に戻す","R");
-        action(clearBinding,Glyph::Trash,"割り当て解除","Del");
+        button(resetBindings,"標準に戻す","R",Style::Quiet);
+        action(clearBinding,Glyph::Trash,"割り当て解除","Del",Style::Quiet);
         action(backBindings,Glyph::Back,"戻る","Esc",Style::Primary);
     }
     void play(const district::Round& game,const char* appearance,const FMapwarBindings& keys,int local=0) const {

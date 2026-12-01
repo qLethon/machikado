@@ -165,9 +165,8 @@ void draw(const menu::Canvas& ui,const Tracker& t) {
         return;
     }
     const float x=36,y=184;
-    ui.box({x,y,279,44},Ink::Glass);
-    ui.box({x,y,3,44},look.accent);
-    float iconX=x+9;
+    ui.panelBox({x,y,279,44},menu::SurfaceKind::Toast,look.accent,7.f);
+    float iconX=x+11;
     if (e.team>=0) {
         ui.symbol({iconX,y+9,24,24},e.team==0 ? Glyph::Sun : Glyph::Moon,e.team==0 ? Ink::RedTeam : Ink::BlueTeam);
         iconX+=29;
@@ -181,9 +180,9 @@ void draw(const menu::Canvas& ui,const Tracker& t) {
         std::snprintf(count,sizeof(count),"×%d",e.count);
         ui.text(x+224,y+12,15,count,look.accent);
     }
-    ui.box({x,y+42,279*strength,2},look.accent);
+    ui.box({x+4,y+41,(271.f)*strength,2},look.accent);
     const bool score=e.kind==Kind::BatteryScore || e.kind==Kind::EnemyScore;
-    if (t.mode==district::Mode::CaptureBattery && e.team>=0 && e.kind!=Kind::MatchStart) {
+    if (!t.waiting && t.mode==district::Mode::CaptureBattery && e.team>=0 && e.kind!=Kind::MatchStart) {
         const int owner=score ? 1-e.team : e.team;
         const float rowY=owner==t.team ? 43.f : 79.f;
         ui.box({31-5*strength,rowY,3+5*strength,27},look.accent);

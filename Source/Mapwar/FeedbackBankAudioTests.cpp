@@ -11,7 +11,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopedCVar.h"
 
-namespace {
+namespace feedbackbank_audio_tests {
 using namespace gameaudio;
 static_assert(JumpPad-UiSelect+1==33);
 constexpr double soloGap=1.05,groupSeconds=2.1;
@@ -41,6 +41,8 @@ struct Marker {
 }
 
 class FExerciseFeedbackBankAudio final : public IAutomationLatentCommand {
+    using Effect=gameaudio::Effect;
+    using Marker=feedbackbank_audio_tests::Marker;
     AMapwarController& pc;
     FAutomationTestBase& test;
     FScopedCVar<int32> keepMix{TEXT("au.NeverDisableSubmixes"),1};
@@ -57,6 +59,8 @@ class FExerciseFeedbackBankAudio final : public IAutomationLatentCommand {
     bool recording=false,prepared=false;
 
     void begin(FAudioDevice& device) {
+        using namespace gameaudio;
+        using namespace feedbackbank_audio_tests;
         marks.Reset();played=0;shift=0;
         if (pass==0) {
             for (int i=UiSelect;i<=JumpPad;++i) {
@@ -83,6 +87,8 @@ class FExerciseFeedbackBankAudio final : public IAutomationLatentCommand {
     }
 
     bool finish(FAudioDevice& device,double elapsed) {
+        using namespace gameaudio;
+        using namespace feedbackbank_audio_tests;
         float channels=0,rate=0;
         const auto& mix=device.StopRecording(nullptr,channels,rate);
         recording=false;
@@ -184,7 +190,7 @@ public:
                 mark.played=elapsed;
                 test.TestTrue(TEXT("The audition uses a loaded cooked sound"),pc.Effects.IsValidIndex(mark.cue.effect) && pc.Effects[mark.cue.effect]!=nullptr);
                 pc.PlayEffect(mark.cue);
-                if (mark.cue.effect>=FirstFeedback) {
+                if (mark.cue.effect>=gameaudio::FirstFeedback) {
                     test.TestTrue(TEXT("The controller dispatched the requested logical cue"),!pc.PlayedFeedback.IsEmpty() &&
                         pc.PlayedFeedback.Last()==mark.cue.effect && !pc.PlayedFeedbackPitch.IsEmpty() && pc.PlayedFeedbackPitch.Last()==mark.cue.pitch);
                 }

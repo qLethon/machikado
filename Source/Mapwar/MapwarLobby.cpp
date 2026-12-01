@@ -16,7 +16,6 @@
 CSV_DECLARE_CATEGORY_EXTERN(MapwarRoom);
 
 namespace {
-const FLinearColor Panel(.013f,.027f,.033f,1), Accent(.30f,.84f,.66f), Muted(.56f,.68f,.66f);
 const FLinearColor Colors[] = {{.98f,.52f,.20f},{.25f,.78f,1.f},{.79f,.51f,.98f},{.58f,.91f,.38f},
     {1.f,.78f,.22f},{1.f,.45f,.61f},{.19f,.87f,.78f},{.59f,.69f,1.f},{.90f,.64f,.39f},{.86f,.88f,.90f}};
 static_assert(UE_ARRAY_COUNT(Colors)==district::maxPlayers);
@@ -54,7 +53,7 @@ menu::Glyph districtSymbol(ERoomDistrictState state) {
 }
 
 void gamehud::drawTeamRoster(const FMapwarRoom& room,const menu::Canvas& ui) {
-    using menu::Ink; using menu::Glyph;
+    using menu::Ink; using menu::Glyph; using menu::SurfaceKind;
     const auto match=room.LobbyTeams();
     const bool seated=room.HasDistrictSeat(room.LocalId);
     const auto choice=seated ? room.TeamChoice(room.LocalId) : ERoomTeam::Auto;
@@ -65,56 +64,55 @@ void gamehud::drawTeamRoster(const FMapwarRoom& room,const menu::Canvas& ui) {
         const int count=int(std::count(match.teams.begin(),match.teams.end(),side));
         const bool selected=choice==(red ? ERoomTeam::Red : ERoomTeam::Blue);
         const bool hover=r.contains(ui.mouseX,ui.mouseY);
-        ui.box(r,hover ? color : Ink::Grid);
-        ui.box({r.x+2,r.y+2,r.w-4,r.h-4},Ink::Panel);
-        ui.box({r.x,r.y,r.w,48},color);
-        ui.symbol({r.x+10,r.y+6,36,36},teamEmblem(side),Ink::Background);
-        ui.symbol({r.x+52,r.y+10,28,28},Glyph::House,Ink::Background);
-        ui.text(r.x+90,r.y+11,20,red ? "赤チーム" : "青チーム",Ink::Background);
+        ui.panelBox(r,hover ? SurfaceKind::CardHot : SurfaceKind::Card,color,8.f);
+        ui.panelBox({r.x,r.y,r.w,48},red ? SurfaceKind::RedHeader : SurfaceKind::BlueHeader,color,8.f);
+        ui.symbol({r.x+12,r.y+8,32,32},teamEmblem(side),color);
+        ui.symbol({r.x+52,r.y+11,26,26},Glyph::House,Ink::Paper);
+        ui.text(r.x+88,r.y+12,19,red ? "赤チーム" : "青チーム",Ink::Paper);
         char total[24];
         std::snprintf(total,sizeof(total),"%d 人",count);
-        ui.symbol({r.x+218,r.y+12,25,25},Glyph::People,Ink::Background);
-        ui.text(r.x+252,r.y+12,18,total,Ink::Background);
-        ui.symbol({r.x+r.w-136,r.y+9,29,29},selected ? Glyph::Check : Glyph::Join,Ink::Background);
-        ui.box({r.x+r.w-89,r.y+10,74,28},Ink::Background);
-        ui.text(r.x+r.w-79,r.y+12,16,red ? "左 / 2" : "右 / 3",Ink::Paper);
+        ui.panelBox({r.x+212,r.y+11,88,26},SurfaceKind::Recessed,color,5.f);
+        ui.symbol({r.x+220,r.y+14,20,20},Glyph::People,color);
+        ui.text(r.x+247,r.y+14,16,total,Ink::Paper);
+        ui.symbol({r.x+r.w-134,r.y+10,27,27},selected ? Glyph::Check : Glyph::Join,selected ? Ink::Mint : Ink::Paper);
+        ui.badge({r.x+r.w-89,r.y+10,74,28},red ? "左 / 2" : "右 / 3",false);
 
         const bool vacancy=room.DistrictSeatCount()<district::maxPlayers;
         const bool split=count+int(vacancy)>4;
         const float cardWidth=split ? 260.f : r.w-24.f;
         const float height=split ? 41.f : 48.f;
         const auto card=[&](int index) {
-            return menu::Rect{r.x+12+(split ? index%2:0)*(cardWidth+7),r.y+53+(split ? index/2:index)*(height+3),cardWidth,height};
+            return menu::Rect{r.x+12+(split ? index%2:0)*(cardWidth+7),r.y+55+(split ? index/2:index)*(height+4),cardWidth,height};
         };
         int row=0;
         for (int id=0;id<district::maxPlayers;++id) if (match.teams[id]==side) {
             const auto place=card(row++);
             const bool local=id==room.LocalId;
-            ui.box(place,Ink::Background);
-            ui.characterArt({place.x+3,place.y+2,height-4,height-4},room.CharacterFor(id));
+            ui.panelBox(place,local ? SurfaceKind::CardActive : SurfaceKind::Recessed,color,6.f);
+            ui.box({place.x+3,place.y+2,height-4,height-4},Ink::Grid);
+            ui.characterArt({place.x+4,place.y+3,height-6,height-6},room.CharacterFor(id));
             if (local) {
-                ui.box({place.x,place.y,3,height},color);
-                ui.symbol({place.x+height+2,place.y+4,15,15},Glyph::Pointer,color);
+                ui.box({place.x,place.y+4,3,height-8},color);
+                ui.symbol({place.x+height+4,place.y+5,14,14},Glyph::Pointer,color);
             }
-            const float nameX=place.x+height+4+(local?17:0);
+            const float nameX=place.x+height+6+(local?16:0);
             ui.text(nameX,place.y+4,16,CompactName(room.PlayerName(id),split ? 14 : 25).c_str(),Ink::Paper);
-            ui.text(place.x+height+4,place.y+23,12,playable::characters[room.CharacterFor(id)].name,Ink::Muted);
+            ui.text(place.x+height+6,place.y+24,12,playable::characters[room.CharacterFor(id)].name,Ink::Muted);
             const auto state=room.DistrictState(id);
             const auto stateInk=state==ERoomDistrictState::Ready ? Ink::Mint : state==ERoomDistrictState::Loading ? Ink::Muted : Ink::Orange;
             if (room.TeamChoice(id)==ERoomTeam::Auto)
-                ui.symbol({place.x+place.w-(split?55.f:150.f),place.y+10,19,19},Glyph::Balanced,Ink::Muted);
-            const float sx=place.x+place.w-(split?31.f:116.f);
-            ui.symbol({sx,place.y+9,23,23},districtSymbol(state),stateInk);
-            if (state==ERoomDistrictState::Mismatch) ui.symbol({sx+12,place.y+18,13,13},Glyph::Close,Ink::Orange);
-            if (!split) ui.text(sx+30,place.y+12,13,DistrictStatus(state),stateInk);
+                ui.symbol({place.x+place.w-(split?55.f:150.f),place.y+11,18,18},Glyph::Balanced,Ink::Muted);
+            const float sx=place.x+place.w-(split?31.f:118.f);
+            ui.symbol({sx,place.y+10,22,22},districtSymbol(state),stateInk);
+            if (state==ERoomDistrictState::Mismatch) ui.symbol({sx+11,place.y+19,13,13},Glyph::Close,Ink::Orange);
+            if (!split) ui.text(sx+29,place.y+13,13,DistrictStatus(state),stateInk);
         }
         if (vacancy) {
             const auto place=card(row);
-            ui.box(place,Ink::Grid);
-            ui.box({place.x+1,place.y+1,place.w-2,place.h-2},Ink::Panel);
-            ui.symbol({place.x+9,place.y+7,26,26},Glyph::Person,Ink::Muted);
-            ui.symbol({place.x+34,place.y+18,13,13},Glyph::Plus,Ink::Muted);
-            ui.text(place.x+60,place.y+10,14,"空席",Ink::Muted);
+            ui.panelBox(place,SurfaceKind::Disabled,Ink::Grid,6.f);
+            ui.symbol({place.x+10,place.y+9,24,24},Glyph::Person,Ink::Muted);
+            ui.symbol({place.x+34,place.y+19,12,12},Glyph::Plus,Ink::Muted);
+            ui.text(place.x+58,place.y+12,14,"空席",Ink::Muted);
         }
     }
     if (!seated) return;
@@ -385,9 +383,9 @@ void AMapwarHUD::DrawPlayerMarkers(AMapwarController* PC,float Scale) {
             if (!noText) GetTextSize(name,w,h,PC->RoomFont,fontScale);
             const float y=FMath::Max(3.f*Scale,tip-h);
             const float left=x-(w+21*Scale)*.5f;
-            DrawRect(FLinearColor(0.f,.025f,.012f,.83f),left-3*Scale,y-2*Scale,w+27*Scale,h+4*Scale);
-            visualui::glyph(Canvas,{left,y,18*Scale,18*Scale},menu::Glyph::People,FLinearColor(FColor(108,255,139)),1,0,0);
-            if (!noText) DrawText(name,FLinearColor(FColor(108,255,139)),left+21*Scale,y,PC->RoomFont,fontScale);
+            visualui::surface(Canvas,{left-4*Scale,y-2*Scale,w+29*Scale,h+4*Scale},menu::SurfaceKind::HudGlass,FLinearColor(FColor(80,240,164,255)),4.f,1.f,0.f,0.f);
+            visualui::glyph(Canvas,{left,y,18*Scale,18*Scale},menu::Glyph::People,FLinearColor(FColor(80,240,164,255)),1,0,0);
+            if (!noText) DrawText(name,FLinearColor(FColor(132,255,186,255)),left+21*Scale,y,PC->RoomFont,fontScale);
         } else {
             auto triangle=[&](float half,float top,float bottom,FLinearColor color) {
                 FCanvasUVTri tri{};
@@ -414,18 +412,20 @@ void AMapwarHUD::DrawBattleOverlay(AMapwarController* PC,const menu::Canvas& UI)
     for (auto it=game.eliminations.rbegin();it!=game.eliminations.rend() && line<4;++it,++line) {
         const bool result=game.screen==district::Screen::Result;
         const float x=result ? 914.f-342.f*(line/2) : 914.f;
-        const float y=result ? 12.f+32.f*(line%2) : 27.f+32.f*line;
-        UI.box({x,y,330,29},menu::Ink::Glass);
+        const float y=result ? 12.f+32.f*(line%2) : 27.f+33.f*line;
         const bool self=it->killer==it->victim;
-        UI.text(x+11,y+3,16,CompactName(name(it->killer),14).c_str(),it->killer==local ? (self ? menu::Ink::Orange : menu::Ink::Mint) : menu::Ink::Paper);
+        const menu::Ink edge=it->killer==local ? (self ? menu::Ink::Orange : menu::Ink::Mint) :
+            it->victim==local ? menu::Ink::Orange : menu::Ink::Grid;
+        UI.panelBox({x,y,330,29},it->killer==local || it->victim==local ? menu::SurfaceKind::Toast : menu::SurfaceKind::HudGlass,edge,5.f);
+        UI.text(x+12,y+4,15,CompactName(name(it->killer),14).c_str(),it->killer==local ? (self ? menu::Ink::Orange : menu::Ink::Mint) : menu::Ink::Paper);
         if (it->hazard) {  // A fall reads as a downward arrow, not the weapon that was held.
             UI.symbol({x+145,y+3,24,23},menu::Glyph::ArrowDown,menu::Ink::Orange);
-            UI.text(x+206,y+3,16,"落下",it->victim==local ? menu::Ink::Orange : menu::Ink::Paper);
+            UI.text(x+206,y+4,15,"落下",it->victim==local ? menu::Ink::Orange : menu::Ink::Paper);
             continue;
         }
         UI.icon({x+133,y+3,48,23},int(it->weapon),menu::Ink::Muted);
         if (it->headshot && !self) DrawKillHeadshotMark(x+193,y+14.5f);
-        UI.text(x+206,y+3,16,self ? "自爆" : CompactName(name(it->victim),14).c_str(),it->victim==local ? menu::Ink::Orange : menu::Ink::Paper);
+        UI.text(x+206,y+4,15,self ? "自爆" : CompactName(name(it->victim),14).c_str(),it->victim==local ? menu::Ink::Orange : menu::Ink::Paper);
     }
     if (game.screen!=district::Screen::Play || !PC->Bindings.Down(*PC,EPlayAction::Scoreboard)) return;
     menu::Scores rows{};
@@ -444,17 +444,10 @@ void AMapwarHUD::DrawBattleOverlay(AMapwarController* PC,const menu::Canvas& UI)
     UI.scoreboard(rows,count);
 }
 
-void AMapwarHUD::DrawRoom(AMapwarController* PC,float S,float X,float Y,const menu::Canvas& UI) {
+void AMapwarHUD::DrawRoom(AMapwarController* PC,float,float,float,const menu::Canvas& UI) {
     using menu::Glyph;
     using menu::Ink;
     auto& R = PC->Room;
-    auto Box = [&](float L,float T,float W,float H,FLinearColor Color) {
-        DrawRect(Color,X+L*S,Y+T*S,W*S,H*S);
-    };
-    static const bool hideText=FParse::Param(FCommandLine::Get(),TEXT("MapwarVisualNoText"));
-    auto Text = [&](float L,float T,const FString& Str,float Size,FLinearColor Color) {
-        if (!hideText) DrawText(Str,Color,X+L*S,Y+T*S,PC->RoomFont,Size*S/21.f);
-    };
     const bool InGame = R.Stage == ERoomStage::Playing || R.Stage == ERoomStage::Results;
     if (InGame) {
         menu::Scores scores{};
@@ -469,7 +462,11 @@ void AMapwarHUD::DrawRoom(AMapwarController* PC,float S,float X,float Y,const me
         UI.action(menu::settingsRound,Glyph::Settings,"設定","O",menu::Style::Quiet);
         if (count) UI.ranking(scores,count,448,wide ? 228.f : 237.f);
         else if (district::teamMode(PC->Game.mode)) UI.teamResult(PC->Game,448,250,false);
-        else Text(448,250,FString::Printf(TEXT("散策    %d 人"),R.Seats.Num()),19,Accent);
+        else {
+            char line[48];
+            std::snprintf(line,sizeof(line),"散策    %d 人",R.Seats.Num());
+            UI.text(448,250,19,line,Ink::Mint);
+        }
         UI.action(menu::primary,Glyph::Play,"ゲームを再開","Esc",menu::Style::Primary);
         const bool explore=PC->Game.mode==district::Mode::Explore;
         UI.action(menu::secondary,explore ? Glyph::Flag : R.Master ? Glyph::Close : Glyph::Back,
@@ -478,50 +475,57 @@ void AMapwarHUD::DrawRoom(AMapwarController* PC,float S,float X,float Y,const me
         return;
     }
     if (R.Stage == ERoomStage::JoinPrompt || R.Stage == ERoomStage::Connecting) {
-        Box(0,0,494,720,Panel);
+        UI.panelBox({0,0,494,720},menu::SurfaceKind::Panel,Ink::Mint,0.f);
         const bool Prompt = R.Stage == ERoomStage::JoinPrompt;
-        UI.symbol({52,113,85,85},Prompt ? Glyph::Join : R.Master ? Glyph::Host : Glyph::Network,Ink::Mint);
-        Text(154,139,Prompt ? TEXT("招待で参加") : R.Master ? TEXT("部屋を作成中…") : TEXT("マスターに接続中…"),28,FLinearColor::White);
+        UI.panelBox({52,113,82,82},menu::SurfaceKind::Recessed,Ink::Mint,10.f);
+        UI.symbol({62,123,62,62},Prompt ? Glyph::Join : R.Master ? Glyph::Host : Glyph::Network,Ink::Mint);
+        UI.text(152,139,26,Prompt ? "招待で参加" : R.Master ? "部屋を作成中…" : "マスターに接続中…",Ink::Paper);
         if (Prompt) {
-            UI.symbol({67,224,44,44},Glyph::Link,Ink::Paper);
-            UI.symbol({129,237,19,20},Glyph::ChevronRight,Ink::Muted);
-            UI.symbol({171,224,44,44},Glyph::Copy,Ink::Paper);
-            UI.symbol({236,237,19,20},Glyph::ChevronRight,Ink::Muted);
-            UI.symbol({281,223,48,48},Glyph::Join,Ink::Mint);
-            Text(60,284,TEXT("招待コードをコピー"),17,Muted);
+            UI.panelBox({52,212,386,102},menu::SurfaceKind::Recessed,Ink::Mint,8.f);
+            UI.symbol({74,224,42,42},Glyph::Link,Ink::Paper);
+            UI.symbol({134,236,18,18},Glyph::ChevronRight,Ink::Muted);
+            UI.symbol({172,224,42,42},Glyph::Copy,Ink::Paper);
+            UI.symbol({234,236,18,18},Glyph::ChevronRight,Ink::Muted);
+            UI.symbol({274,222,46,46},Glyph::Join,Ink::Mint);
+            UI.text(74,282,15,"招待コードをコピーして貼り付け",Ink::Muted);
             UI.action(menu::paste,Glyph::Copy,"貼り付けて参加","V",menu::Style::Primary);
         } else {
-            UI.symbol({55,227,42,42},Glyph::Person,Ink::Paper);
-            UI.symbol({285,226,44,44},R.Master ? Glyph::Host : Glyph::People,Ink::Seafoam);
-            UI.box({108,247,164,4},Ink::Grid);
+            UI.panelBox({52,212,386,92},menu::SurfaceKind::Recessed,Ink::Mint,8.f);
+            UI.symbol({68,227,40,40},Glyph::Person,Ink::Paper);
+            UI.symbol({378,226,42,42},R.Master ? Glyph::Host : Glyph::People,Ink::Seafoam);
+            UI.panelBox({124,244,238,8},menu::SurfaceKind::Keycap,Ink::Grid,4.f);
             const float position=float(.5-.5*std::cos(FPlatformTime::Seconds()*2.5));
-            UI.box({108+position*136,245,28,8},Ink::Mint);
-            UI.symbol({177,263,24,24},Glyph::Waiting,Ink::Seafoam);
+            UI.panelBox({124+position*186,243,52,10},menu::SurfaceKind::Primary,Ink::Mint,5.f);
+            UI.symbol({231,264,22,22},Glyph::Waiting,Ink::Seafoam);
         }
-        Text(52,330,R.Notice,15,Accent);
+        if (!R.Notice.IsEmpty()) UI.text(52,332,15,TCHAR_TO_UTF8(*R.Notice),Ink::Mint);
         UI.action(menu::back,Glyph::Back,"戻る","Esc"); return;
     }
     if (district::teamMode(PC->Game.mode)) {
         gamehud::drawTeamRoster(R,UI);
         return;
     }
-    UI.box({374,164,532,384},menu::Ink::Background);
-    UI.symbol({405,187,38,38},Glyph::People,Ink::Mint);
-    Text(456,188,FString::Printf(TEXT("%d / %d"),R.DistrictSeatCount(),district::maxPlayers),27,FLinearColor::White);
+    UI.panelBox({374,164,532,384},menu::SurfaceKind::Modal,Ink::Mint,10.f);
+    UI.symbol({405,187,36,36},Glyph::People,Ink::Mint);
+    char seats[24];
+    std::snprintf(seats,sizeof(seats),"%d / %d",R.DistrictSeatCount(),district::maxPlayers);
+    UI.text(454,189,26,seats,Ink::Paper);
     UI.action(menu::closePanel,Glyph::Back,"戻る","Esc",menu::Style::Quiet);
+    UI.box({406,240,468,1},Ink::Grid);
     int row=0;
     for (int id=0;id<district::maxPlayers;++id) if (R.HasDistrictSeat(id)) {
-        const float left=408.f+238.f*(row/5), top=257.f+48.f*(row%5);
+        const float left=408.f+238.f*(row/5), top=254.f+52.f*(row%5);
         const auto state=R.DistrictState(id);
         const bool ready=state==ERoomDistrictState::Ready;
         const bool failed=state==ERoomDistrictState::Failed || state==ERoomDistrictState::Mismatch;
+        UI.panelBox({left-4,top-2,226,44},R.LocalId==id ? menu::SurfaceKind::CardActive : menu::SurfaceKind::Recessed,Ink::Mint,6.f);
         UI.characterArt({left,top+2,35,35},R.CharacterFor(id));
-        UI.symbol({left+173,top+5,26,26},districtSymbol(state),
+        UI.symbol({left+175,top+6,24,24},districtSymbol(state),
                   ready ? Ink::Mint : failed ? Ink::Orange : Ink::Muted);
-        if (state==ERoomDistrictState::Mismatch) UI.symbol({left+185,top+17,13,13},Glyph::Close,Ink::Orange);
-        if (R.LocalId==id) UI.symbol({left+36,top+4,15,15},Glyph::Pointer,Ink::Mint);
-        UI.text(left+(R.LocalId==id ? 55 : 39),top+1,15,CompactName(R.PlayerName(id),14).c_str(),Ink::Paper);
-        UI.text(left+39,top+23,12,DistrictStatus(state),Ink::Muted);
+        if (state==ERoomDistrictState::Mismatch) UI.symbol({left+186,top+17,13,13},Glyph::Close,Ink::Orange);
+        if (R.LocalId==id) UI.symbol({left+38,top+5,14,14},Glyph::Pointer,Ink::Mint);
+        UI.text(left+(R.LocalId==id ? 55 : 41),top+2,15,CompactName(R.PlayerName(id),14).c_str(),Ink::Paper);
+        UI.text(left+41,top+23,12,DistrictStatus(state),Ink::Muted);
         ++row;
     }
 }

@@ -121,7 +121,9 @@ void minimap(const menu::Canvas& ui, const Round& game, bool hasBuildingLod, Ima
     using menu::Ink;
     using menu::Glyph;
     constexpr auto r = mapRect;
-    ui.box({r.x-8,r.y-8,r.w+16,r.h+(hasBuildingLod ? 59.f : 38.f)},Ink::Background);
+    const menu::Rect shell{r.x-8,r.y-8,r.w+16,r.h+(hasBuildingLod ? 59.f : 38.f)};
+    ui.panelBox(shell,menu::SurfaceKind::HudGlass,Ink::Mint,8.f);
+    ui.frameAccent({r.x-3,r.y-3,r.w+6,r.h+6},Ink::Mint,true);
     drawChart(r);
     const auto center=game.chartCenter();
     if (teamMode(game.mode)) {

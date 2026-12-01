@@ -223,9 +223,9 @@ void drawCoverageLegend(const Picker& p, const menu::Canvas& ui) {
     using C = menu::Ink;
     using G = menu::Glyph;
     const bool overview = !p.tiles.empty() && p.tiles.front().z <= coveragePointZoom;
-    ui.box({350,521,424,165}, C::Panel);
-    ui.text(361,530,16,"PLATEAU 収録範囲",C::Paper);
-    ui.text(538,532,13,overview ? "点の周辺に収録あり" : "広域は約30 m区画",C::Muted);
+    ui.panelBox({350,521,424,165},menu::SurfaceKind::HudGlass,C::Mint,9.f);
+    ui.text(362,530,15,"PLATEAU 収録範囲",C::Paper);
+    ui.text(538,532,12,overview ? "点の周辺に収録あり" : "広域は約30 m区画",C::Muted);
     const char* names[] = {"LOD2","外壁写真","地形・道路","LOD3以上"};
     const G pictures[]{G::House,G::Facade,G::Terrain,G::City};
     const char* keys[] = {"屋根などを立体化した建物 (最大LOD2)","外壁写真が付いている建物","立体道路 (LOD3)",
@@ -233,11 +233,11 @@ void drawCoverageLegend(const Picker& p, const menu::Canvas& ui) {
     const int selected = int(p.coverageLayer);
     for (int i=0; i<coverageLayerCount; ++i) {
         const auto button = coverageButton(i);
-        ui.box(button,i==selected ? C::Mint : button.contains(ui.mouseX,ui.mouseY) ? C::Paper : C::Grid);
-        ui.box({button.x+2,button.y+2,button.w-4,button.h-4},C::Background);
-        ui.symbol({button.x+33,button.y+4,32,33},pictures[i],i==selected ? C::Mint : C::Seafoam);
-        if (selected==i) ui.symbol({button.x+76,button.y+4,17,17},G::Check,C::Mint);
-        ui.text(button.x+9,button.y+41,14,names[i],i==selected ? C::Mint : C::Paper);
+        const bool hot=button.contains(ui.mouseX,ui.mouseY);
+        ui.panelBox(button,i==selected ? menu::SurfaceKind::CardActive : hot ? menu::SurfaceKind::CardHot : menu::SurfaceKind::Card,C::Mint,6.f);
+        ui.symbol({button.x+34,button.y+6,30,30},pictures[i],i==selected ? C::Mint : C::Seafoam);
+        if (selected==i) ui.symbol({button.x+76,button.y+5,16,16},G::Check,C::Mint);
+        ui.centered({button.x+2,button.y+40,button.w-4,19},names[i],12,i==selected ? C::Mint : C::Paper);
     }
     ui.box({361,637,13,13}, C::CoverageDetailed);
     ui.text(381,633,14,keys[selected],C::Paper);

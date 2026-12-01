@@ -70,7 +70,8 @@ if ($Suite -eq 'Mapwar.Capture.CharacterHair') {
 }
 if ($GameArgs) { $arguments += $GameArgs }
 $arguments += '-nosplash','-windowed','-ForceRes','-ResX=1280','-ResY=720'
-if (!$Interactive) { $arguments += '-RenderOffscreen','-unattended' }
+# Mute final audio output without disabling the mixer so audio-recording tests still pass silently.
+if (!$Interactive) { $arguments += '-RenderOffscreen','-unattended','-muteaudio' }
 $windowStyle = if ($Interactive) { 'Normal' } else { 'Hidden' }
 $game = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru -WindowStyle $windowStyle
 try {
