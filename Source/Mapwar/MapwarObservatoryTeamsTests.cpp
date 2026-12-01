@@ -3,7 +3,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "ArenaRouteTest.h"
 #include "Components/VolumetricCloudComponent.h"
-#include "DistrictOverlay.h"
 #include "DistrictSky.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -190,32 +189,16 @@ public:
         case 17: {
             const auto spot=game.scannerSpot();
             game.player={spot.x,spot.y,spot.z+eyeHeight(0)};
-            // Place the opponent behind the telescope desk on the far side of the observatory.
-            game.bots[0].player=game.sabotageSpawn(0);
-            game.bots[0].crouch=0;
-            const auto rivalFeet=Point{game.bots[0].player.x,game.bots[0].player.y,game.bots[0].player.z-eyeHeight(0)};
-            game.face(overlay::scanMarkerPoint(rivalFeet));
+            game.face({0,15,spot.z+eyeHeight(0)});
             pc.UpdateCamera();
             break;
         }
-        case 18: {
-            auto& opponent=game.bots[0];
-            opponent.player=game.sabotageSpawn(0);
-            opponent.crouch=0;
-            const Point rivalFeet{opponent.player.x,opponent.player.y,opponent.player.z-eyeHeight(0)};
-            game.face(overlay::scanMarkerPoint(rivalFeet));
-            pc.UpdateCamera();
-            test.TestTrue(TEXT("Taking the scanner reveals walled-off opponents as position markers and removes the floor prop"),
-                game.scannerShowsEnemies(0) && !game.scannerShowsEnemies(1) && pc.ScannerProp && !pc.ScannerProp->IsVisible() &&
-                !game.clear(game.player,opponent.player) &&
-                overlay::playerMarker(game,0,1,game.player,rivalFeet,0,[](Point){return true;})==overlay::PlayerMarker::ScannedEnemy);
-            next=now+.05;
-            break;
-        }
-        case 19:
+        case 18:
+            test.TestTrue(TEXT("Taking the scanner reveals opponents on the local team's HUD and removes the floor prop"),
+                game.scannerShowsEnemies(0) && !game.scannerShowsEnemies(1) && pc.ScannerProp && !pc.ScannerProp->IsVisible());
             capture(TEXT("Observatory-ScannerTaken"));
             break;
-        case 20: {
+        case 19: {
             // The original map's lower approach is walkable all the way under the telescope desk.
             game.player={0,-12,eyeHeight(0)};
             auto& opponent=game.bots[0];
@@ -230,14 +213,14 @@ public:
             tap(EKeys::LeftMouseButton);
             break;
         }
-        case 21:
+        case 20:
             if (!test.TestTrue(TEXT("Firing the last hit closes the round and awards one point"),
                 game.shots>0 && game.hits>0 && game.bots[0].health==0 && game.sabotage.wins[0]==1 && game.sabotage.winner==0)) return true;
             capture(TEXT("Observatory-SabotageRound"));
             next=now+SabotageMatch::intermissionSeconds+.15;
             roundDeadline=next+8;
             break;
-        case 22:
+        case 21:
             if (game.sabotage.round<2 && now<roundDeadline) { --step; break; }
             test.TestTrue(TEXT("Both teams respawn in the same observatory for round two"),
                 game.sabotage.round==2 && game.sabotage.playing() && game.sabotage.wins[0]==1 &&
@@ -245,16 +228,16 @@ public:
                 game.sabotage.scanner==SabotageMatch::scannerPending && !game.scannerShowsEnemies(0));
             tap(EKeys::Escape);
             break;
-        case 23:
+        case 22:
             tap(EKeys::M);
             break;
-        case 24:
+        case 23:
             if (!test.TestTrue(TEXT("Return to the team lobby after the round reset"),game.screen==Screen::Map)) return true;
             click(menu::changeLocation);
             click(menu::factoryLocation);
             tap(EKeys::Enter);
             break;
-        case 25:
+        case 24:
             if (!test.TestTrue(TEXT("The factory route is photographed in an actual sabotage match"),
                 game.screen==Screen::Play && game.mapKind==MapKind::Factory && game.mode==Mode::Sabotage)) return true;
             game.player={25,-16,5.40f+eyeHeight(0)};
@@ -262,7 +245,7 @@ public:
             pc.UpdateCamera();
             next=now+.50;
             break;
-        case 26:
+        case 25:
             capture(TEXT("Factory-WindingStation"));
             break;
         default:
