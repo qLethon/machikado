@@ -27,28 +27,27 @@ void vitality(const Canvas& ui,const district::Round& game,int local) {
         [local](const auto& hit){return hit.victim==local && hit.remaining>0;});
     const bool guarded=game.protection>0;
     const Ink color=guarded ? Ink::BlueTeam : hurt || hp<=.25f ? Ink::Orange : Ink::Mint;
-    ui.box({36,634,202,57},Ink::Glass);
-    ui.box({36,635,3,55},color);
+    ui.panelBox({36,634,202,57},menu::SurfaceKind::HudGlass,color,7.f);
+    ui.box({36,640,3,45},color);
     const float beat=hp<=.25f ? 2.f*(1.f+std::cos(game.elapsed*7.f)) : 0.f;
-    ui.symbol({46-beat*.5f,644-beat*.5f,32+beat,32+beat},guarded ? Glyph::Shield : Glyph::Health,color);
-    number(ui,game.health,88,639,22,Ink::Paper);
-    ui.meter({88,673,136,7},hp,color,4);
-    if (guarded) ui.meter({46,682,32,2},game.protection/district::spawnProtectionSeconds,Ink::BlueTeam,1);
+    ui.symbol({47-beat*.5f,645-beat*.5f,30+beat,30+beat},guarded ? Glyph::Shield : Glyph::Health,color);
+    number(ui,game.health,88,638,24,Ink::Paper);
+    ui.meter({88,673,136,8},hp,color,4);
+    if (guarded) ui.meter({46,682,32,3},game.protection/district::spawnProtectionSeconds,Ink::BlueTeam,1);
 }
 
 void loadout(const Canvas& ui,const district::Round& game,const FMapwarBindings& keys) {
     float x=298;
     for (int slot=0;slot<int(game.loadout.size());++slot) {
         const bool active=slot==int(game.weapon);
-        const float w=active ? 80.f : 55.f, y=active ? 629.f : 643.f, h=691.f-y;
-        ui.box({x,y,w,h},active ? Ink::Panel : Ink::Glass);
-        if (active) ui.box({x,y,w,3},Ink::Mint);
+        const float w=active ? 80.f : 55.f, y=active ? 628.f : 643.f, h=691.f-y;
+        ui.panelBox({x,y,w,h},active ? menu::SurfaceKind::HudActive : menu::SurfaceKind::HudGlass,Ink::Mint,6.f);
         const bool spent=slot>0 && !game.ammo[slot].loaded && !game.ammo[slot].reserve;
         const char* key=keys.Label(keys.Weapon(slot));
         if (keys.Key(keys.Weapon(slot)).IsValid())
-            ui.text(x+5,y+4,std::strlen(key)>5 ? 9.f : 12.f,key,active ? Ink::Mint : Ink::Muted);
+            ui.text(x+6,y+5,std::strlen(key)>5 ? 9.f : 11.f,key,active ? Ink::Mint : Ink::Muted);
         ui.weaponArt({x+4,y+17,w-8,h-21},slot,int(game.loadout[slot]));
-        if (spent) ui.symbol({x+w-14,y+4,11,11},Glyph::Close,Ink::Orange);
+        if (spent) ui.symbol({x+w-14,y+5,11,11},Glyph::Close,Ink::Orange);
         else if (active && game.loadout[slot]!=district::WeaponVariant::Starter) {
             constexpr Glyph model[]={Glyph::Starter,Glyph::Light,Glyph::Balanced,Glyph::Heavy};
             ui.symbol({x+w-18,y+5,13,13},model[int(game.loadout[slot])],Ink::Mint);
@@ -88,16 +87,17 @@ void magazine(const Canvas& ui,const district::Round& game) {
     const bool ready=state.phase==ShotPhase::Ready;
     const bool automatic=game.weaponStats().interval<.25f && (ready || state.phase==ShotPhase::Cycling);
     const Ink stateColor=unavailable ? Ink::Orange : ready || automatic ? Ink::Mint : Ink::Seafoam;
-    ui.box({798,618,232,73},Ink::Glass);
+    ui.panelBox({798,618,232,73},menu::SurfaceKind::HudGlass,stateColor,7.f);
+    ui.box({1027,624,3,61},stateColor);
     ui.symbol({809,626,25,25},automatic ? Glyph::Target : phaseIcon(state.phase),stateColor);
     if (melee) {
         ui.weaponArt({849,625,91,38},int(game.weapon),int(game.loadout[int(game.weapon)]));
     } else {
         ui.symbol({846,627,23,23},Glyph::Ammo,mag.loaded ? Ink::Paper : Ink::Orange);
-        number(ui,mag.loaded,874,621,26,mag.loaded ? Ink::Paper : Ink::Orange);
+        number(ui,mag.loaded,874,620,27,mag.loaded ? Ink::Paper : Ink::Orange);
         ui.box({932,628,1,23},Ink::Grid);
         ammoCase(ui,946,634,Ink::Muted);
-        number(ui,mag.reserve,977,627,19,Ink::Muted);
+        number(ui,mag.reserve,977,626,19,Ink::Muted);
     }
     // Small magazines have one cell per round. Belts and larger magazines show their remaining fraction.
     const int cells=std::clamp(spec.capacity,1,12);
@@ -117,38 +117,39 @@ void magazine(const Canvas& ui,const district::Round& game) {
 void matchStatus(const Canvas& ui,const district::Round& game,int local) {
     if (game.mode==district::Mode::Sabotage) return;
     if (!game.battle()) {
-        ui.box({36,38,94,38},Ink::Glass);
-        ui.symbol({43,44,24,24},game.flying ? Glyph::Fly : Glyph::Walk,Ink::Mint);
-        ui.text(72,44,16,game.flying ? "飛行" : "散策",Ink::Paper);
+        ui.panelBox({36,38,98,38},menu::SurfaceKind::HudGlass,Ink::Mint,7.f);
+        ui.box({36,44,3,26},Ink::Mint);
+        ui.symbol({45,45,24,24},game.flying ? Glyph::Fly : Glyph::Walk,Ink::Mint);
+        ui.text(74,46,15,game.flying ? "飛行" : "散策",Ink::Paper);
         return;
     }
     const bool battery=game.mode==district::Mode::CaptureBattery;
-    ui.box({520,25,240,42},Ink::Glass);
+    ui.panelBox({518,24,244,44},menu::SurfaceKind::HudGlass,Ink::Mint,8.f);
     ui.symbol({531,35,21,21},Glyph::Timer,Ink::Muted);
     const int seconds=std::max(0,int(std::ceil(game.seconds)));
     char score[24];
     std::snprintf(score,sizeof(score),"%02d:%02d",seconds/60,seconds%60);
     ui.text(560,30,21,score,Ink::Paper);
-    ui.box({635,36,1,20},Ink::Grid);
+    ui.box({635,35,1,22},Ink::Grid);
     if (!battery) {
         ui.symbol({650,35,21,21},Glyph::Target,Ink::Mint);
         std::snprintf(score,sizeof(score),"%d / %d",game.score,game.killLimit);
-        ui.text(680,33,18,score,Ink::Paper);
+        ui.text(680,32,18,score,Ink::Paper);
         return;
     }
     for (int team=0;team<2;++team) {
         const float x=647.f+team*54.f;
         const auto ink=teamInk(team);
-        ui.symbol({x,36,20,20},teamEmblem(team),ink);
-        number(ui,game.battery.captures[team],x+23,32,19,ink);
-        ui.meter({x,59,38,3},float(game.battery.captures[team])/district::BatteryMatch::target,ink,district::BatteryMatch::target);
+        ui.symbol({x,35,20,20},teamEmblem(team),ink);
+        number(ui,game.battery.captures[team],x+23,31,19,ink);
+        ui.meter({x,58,38,4},float(game.battery.captures[team])/district::BatteryMatch::target,ink,district::BatteryMatch::target);
     }
     const int team=game.battery.teams[std::clamp(local,0,district::maxPlayers-1)]==1 ? 1 : 0;
     using Place=district::BatteryPlace;
     const int opponent=1-team;
     const auto& own=game.battery.cells[team];
     const auto& enemy=game.battery.cells[opponent];
-    ui.box({36,38,282,128},Ink::Glass);
+    ui.panelBox({36,38,282,128},menu::SurfaceKind::HudGlass,teamInk(team),8.f);
     // Each row follows one team's battery from its emblem to its current holder or resting place.
     for (int row=0;row<2;++row) {
         const int owner=row==0 ? team : opponent;
@@ -168,7 +169,6 @@ void matchStatus(const Canvas& ui,const district::Round& game,int local) {
             cell.carrier==local ? "自分が運搬" : game.battery.allies(local,cell.carrier) ? "味方が運搬" : "敵が運搬";
         ui.text(198,y+4,15,status,Ink::Paper);
     }
-    ui.box({45,114,264,1},Ink::Grid);
     const bool recover=own.place!=Place::Home;
     const bool returning=enemy.place==Place::Carried && enemy.carrier==local;
     const bool escort=!returning && enemy.place==Place::Carried;
@@ -178,8 +178,10 @@ void matchStatus(const Canvas& ui,const district::Round& game,int local) {
     const auto destination=recover ? Glyph::Reload : returning ? Glyph::House : escort ? Glyph::Shield : Glyph::Battery;
     const char* caption=recover ? "自軍の電池を取り戻す" : returning ? "自陣に運ぶ" :
         escort ? "運搬中の味方を守る" : "敵の電池を取る";
-    ui.symbol({46,126,25,25},source,Ink::Paper);
-    ui.symbol({77,132,16,15},Glyph::ChevronRight,Ink::Muted);
+    ui.panelBox({42,117,270,43},menu::SurfaceKind::Recessed,teamInk(objectiveSide),6.f);
+    ui.box({42,122,3,33},teamInk(objectiveSide));
+    ui.symbol({48,126,25,25},source,Ink::Paper);
+    ui.symbol({78,132,16,15},Glyph::ChevronRight,Ink::Muted);
     ui.symbol({101,124,29,29},destination,teamInk(objectiveSide));
     ui.text(141,130,15,caption,Ink::Paper);
 }
@@ -190,9 +192,8 @@ float capWidth(const char* label) {
 
 void keycap(const Canvas& ui,float x,float y,const char* label) {
     const float width=capWidth(label);
-    ui.box({x,y,width,19},Ink::Panel);
-    ui.box({x,y+18,width,1},Ink::Muted);
-    ui.text(x+4,y+1,std::strlen(label)>8 ? 9.f : 12.f,label,Ink::Paper);
+    ui.panelBox({x,y,width,19},menu::SurfaceKind::Keycap,Ink::Mint,4.f);
+    ui.centered({x,y,width,19},label,std::strlen(label)>8 ? 9.f : 11.f,Ink::Paper);
 }
 
 float binding(const Canvas& ui,float x,float y,const FMapwarBindings& keys,EPlayAction action) {
@@ -218,10 +219,10 @@ void controls(const Canvas& ui,const district::Round& game,const FMapwarBindings
     const auto action=[&](Glyph glyph,A command) {
         if (!keys.Key(command).IsValid()) return;
         const float width=43.f+std::max(23.f,capWidth(keys.Label(command)));
-        ui.box({x,top,width,48},Ink::Glass);
+        ui.panelBox({x,top,width,48},menu::SurfaceKind::HudGlass,Ink::Mint,6.f);
         ui.symbol({x+6,top+13,22,22},glyph,Ink::Seafoam);
         binding(ui,x+33,top+15,keys,command);
-        x+=width+3;
+        x+=width+4;
     };
     if (game.flying) {
         action(Glyph::Upload,A::Jump);
@@ -236,19 +237,19 @@ void controls(const Canvas& ui,const district::Round& game,const FMapwarBindings
     const float middleWidth=std::max(moveWidthFor(A::Forward),moveWidthFor(A::Back));
     const float rightWidth=moveWidthFor(A::Right);
     const float moveWidth=43+leftWidth+middleWidth+rightWidth;
-    ui.box({x,top,moveWidth,48},Ink::Glass);
+    ui.panelBox({x,top,moveWidth,48},menu::SurfaceKind::HudGlass,Ink::Mint,6.f);
     ui.symbol({x+6,top+13,23,22},Glyph::Move,Ink::Seafoam);
     const float left=x+33, middle=left+leftWidth+2;
     binding(ui,middle+(middleWidth-moveWidthFor(A::Forward))*.5f,top+3,keys,A::Forward);
     binding(ui,left,top+25,keys,A::Left);
     binding(ui,middle+(middleWidth-moveWidthFor(A::Back))*.5f,top+25,keys,A::Back);
     binding(ui,middle+middleWidth+2,top+25,keys,A::Right);
-    x+=moveWidth+3;
+    x+=moveWidth+4;
     action(Glyph::Target,A::Fire);
     action(Glyph::Reload,A::Reload);
     action(Glyph::View,A::View);
     if (!game.battle()) action(Glyph::Fly,A::ExploreFlight);
-    ui.box({x,top,74,48},Ink::Glass);
+    ui.panelBox({x,top,74,48},menu::SurfaceKind::HudGlass,Ink::Mint,6.f);
     ui.symbol({x+7,top+14,22,22},Glyph::Pause,Ink::Muted);
     keycap(ui,x+33,top+15,"Esc");
 }
@@ -300,7 +301,7 @@ void drawSabotageStatus(const Canvas& ui,const district::Round& game,const FMapw
         count(0,game.health);
         for (int i=0;i<game.soloBotCount();++i) count(i+1,game.bots[i].health);
     }
-    ui.box({431,22,418,69},Ink::Glass);
+    ui.panelBox({431,22,418,70},menu::SurfaceKind::HudGlass,Ink::Mint,8.f);
     for (int team=0;team<2;++team) {
         const float x=team==0 ? 442.f : 721.f;
         const auto ink=teamInk(team);
@@ -320,7 +321,7 @@ void drawSabotageStatus(const Canvas& ui,const district::Round& game,const FMapw
     ui.text(606,62,13,label,Ink::Muted);
     if (!match.playing()) {
         const bool draw=match.winner==district::SabotageMatch::draw;
-        ui.box({505,101,270,51},Ink::Glass);
+        ui.panelBox({505,101,270,51},menu::SurfaceKind::Toast,draw ? Ink::Muted : teamInk(match.winner),7.f);
         ui.symbol({519,111,30,30},draw ? Glyph::Timer : teamEmblem(match.winner),draw ? Ink::Muted : teamInk(match.winner));
         if (!draw) ui.symbol({554,115,22,22},Glyph::Trophy,Ink::Orange);
         ui.text(588,112,20,draw ? "引き分け" : match.winner==0 ? "赤チーム勝利" : "青チーム勝利",Ink::Paper);
@@ -328,8 +329,9 @@ void drawSabotageStatus(const Canvas& ui,const district::Round& game,const FMapw
 }
 
 void drawRespawn(const menu::Canvas& ui,const district::Round& game) {
-    ui.box({490,564,300,69},Ink::Glass);
-    ui.symbol({503,578,35,34},Glyph::Skull,Ink::Muted);
+    ui.panelBox({490,564,300,69},menu::SurfaceKind::HudGlass,Ink::Mint,9.f);
+    ui.box({490,571,3,55},Ink::Orange);
+    ui.symbol({505,578,34,34},Glyph::Skull,Ink::Orange);
     ui.symbol({545,586,18,19},Glyph::ChevronRight,Ink::Muted);
     if (game.mode==district::Mode::Sabotage) {
         ui.symbol({573,578,32,32},Glyph::Flag,Ink::Mint);
@@ -340,6 +342,6 @@ void drawRespawn(const menu::Canvas& ui,const district::Round& game) {
     ui.symbol({611,582,23,23},Glyph::Timer,Ink::Muted);
     number(ui,int(std::ceil(game.respawnRemaining)),640,572,24,Ink::Paper);
     ui.text(679,580,14,"復帰まで",Ink::Muted);
-    ui.meter({572,616,197,5},remainingProgress(float(game.respawnRemaining),float(district::batteryRespawnSeconds)),Ink::Mint,7);
+    ui.meter({572,616,197,6},remainingProgress(float(game.respawnRemaining),float(district::batteryRespawnSeconds)),Ink::Mint,7);
 }
 }

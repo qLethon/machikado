@@ -124,8 +124,11 @@ void draw(const Picker& p, const menu::Canvas& ui, Raster raster) {
     const auto& box = ui.box;
     using C = Ink;
     box({0,0,1280,720}, C::Background);
+    ui.drawBackdrop();
+    ui.panelBox({14,16,312,688},menu::SurfaceKind::Panel,C::Mint,10.f);
     box(view, C::Grid);
     for (const auto& tile : p.tiles) raster(tile);
+    ui.frameAccent({view.x-1,view.y-1,view.w+2,view.h+2},C::Grid,false);
     if (p.pinned) {
         const auto pos = p.marker();
         float x = pos.first, y = pos.second;

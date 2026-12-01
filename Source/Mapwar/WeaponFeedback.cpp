@@ -67,13 +67,13 @@ void Tracker::draw(const menu::Canvas& ui) const {
     default:break;
     }
     const float enter=1.f-std::clamp(remaining/.8f,0.f,1.f);
-    const menu::Rect r{478,554+3*enter,324,44};
-    ui.box(r,Ink::Glass);ui.box({r.x,r.y,4,r.h},ink);
-    ui.symbol({r.x+13,r.y+9,26,26},glyph,ink);ui.text(r.x+52,r.y+11,18,label,Ink::Paper);
+    const float width=visible==Event::Flight || visible==Event::Walking ? 148.f : 236.f;
+    const menu::Rect r{640.f-width*.5f,562.f+3.f*enter,width,40.f};
+    ui.panelBox(r,menu::SurfaceKind::Toast,ink,8.f);
+    ui.symbol({r.x+14,r.y+8,24,24},glyph,ink);
+    ui.text(r.x+48,r.y+10,16,label,Ink::Paper);
     if (visible!=Event::Flight && visible!=Event::Walking) {
-        const float thick=remaining>.55f ? 3.f : 1.f;
-        ui.box({798,618,232,thick},ink);ui.box({798,691-thick,232,thick},ink);
-        ui.box({798,618,thick,73},ink);ui.box({1030-thick,618,thick,73},ink);
+        ui.frameAccent({798,618,232,73},ink,false);
     }
 }
 }

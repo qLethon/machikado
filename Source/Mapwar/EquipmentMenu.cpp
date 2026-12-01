@@ -32,13 +32,7 @@ Scores comparisonScores(const district::WeaponDefinition& model) {
 }
 
 void equipmentAction(const menu::Canvas& ui,menu::Rect r,Glyph glyph,const char* caption,const char* key,bool primary) {
-    const bool hover=r.contains(ui.mouseX,ui.mouseY);
-    const Ink fill=primary ? (hover ? Ink::Paper : Ink::Mint) : (hover ? Ink::Grid : Ink::Panel);
-    const Ink ink=primary ? Ink::Background : Ink::Paper;
-    ui.box(r,fill);
-    ui.symbol({r.x+14,r.y+11,32,32},glyph,ink);
-    ui.text(r.x+54,r.y+15,19,caption,ink);
-    ui.text(r.x+r.w-50,r.y+18,15,key,ink);
+    ui.action(r,glyph,caption,key,primary ? menu::Style::Primary : menu::Style::Quiet);
 }
 }
 
@@ -101,33 +95,37 @@ bool AMapwarController::EquipmentInput(float x,float y,bool click) {
 
 void AMapwarHUD::DrawEquipment(const AMapwarController& pc,const menu::Canvas& ui) {
     using namespace district;
+    using menu::SurfaceKind;
     const auto slot=static_cast<Weapon>(pc.EquipmentSlot);
     const auto active=pc.Room.LocalLoadout()[pc.EquipmentSlot];
     const auto pending=pc.PendingEquipment[pc.EquipmentSlot];
-    ui.symbol({56,30,38,38},Glyph::Equipment,Ink::Mint);
-    ui.text(107,25,35,"装備",Ink::Paper);
-    ui.symbol({954,40,24,24},Glyph::Person,Ink::Muted);
-    ui.text(988,40,17,TCHAR_TO_UTF8(*pc.Profiles.Current.Name),Ink::Muted);
+    ui.panelBox({0,0,1280,80},SurfaceKind::HudGlass,Ink::Mint,0.f);
+    ui.box({56,34,4,28},Ink::Mint);
+    ui.symbol({70,31,34,34},Glyph::Equipment,Ink::Mint);
+    ui.text(114,31,29,"装備",Ink::Paper);
+    ui.panelBox({942,30,282,36},SurfaceKind::Recessed,Ink::Mint,7.f);
+    ui.symbol({956,38,20,20},Glyph::Person,Ink::Mint);
+    ui.text(986,38,15,TCHAR_TO_UTF8(*pc.Profiles.Current.Name),Ink::Paper);
 
     for (int i=0;i<slotCount;++i) {
         const auto r=menu::equipmentCategory(i);
         const bool selected=pc.EquipmentSlot==i;
         const bool hover=r.contains(ui.mouseX,ui.mouseY);
-        ui.box(r,selected ? Ink::Mint : hover ? Ink::Seafoam : Ink::Grid);
-        ui.box({r.x+2,r.y+2,r.w-4,r.h-4},selected ? Ink::Teal : Ink::Panel);
-        if (selected) ui.box({r.x,r.y+r.h-5,r.w,5},Ink::Mint);
+        ui.panelBox(r,selected ? SurfaceKind::CardActive : hover ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,7.f);
+        if (selected) ui.box({r.x+8,r.y+r.h-4,r.w-16,4},Ink::Mint);
         const char shortcut[]={char('1'+i),0};
-        ui.text(r.x+9,r.y+5,14,shortcut,selected ? Ink::Mint : Ink::Muted);
-        ui.weaponArt({r.x+20,r.y+5,r.w-30,54},i,int(pc.PendingEquipment[i]));
-        ui.text(r.x+12,r.y+62,16,weapons[i].categoryName,selected ? Ink::Paper : Ink::Muted);
+        ui.badge({r.x+7,r.y+6,20,18},shortcut,false);
+        ui.weaponArt({r.x+20,r.y+6,r.w-28,52},i,int(pc.PendingEquipment[i]));
+        ui.centered({r.x+4,r.y+62,r.w-8,22},weapons[i].categoryName,14,selected ? Ink::Mint : Ink::Muted);
     }
 
-    ui.text(56,185,23,weapons[pc.EquipmentSlot].categoryName,Ink::Paper);
+    ui.box({56,191,4,22},Ink::Mint);
+    ui.text(68,187,22,weapons[pc.EquipmentSlot].categoryName,Ink::Paper);
     for (int i=0;i<UE_ARRAY_COUNT(metrics);++i) {
         const auto& metric=metrics[i];
         const float x=658.f+i*145.f;
-        ui.symbol({x,191,20,20},metric.icon,metric.ink);
-        ui.text(x+28,191,15,metric.name,Ink::Muted);
+        ui.symbol({x,192,19,19},metric.icon,metric.ink);
+        ui.text(x+27,192,14,metric.name,Ink::Muted);
     }
     Scores best{};
     for (const auto v:variants) {
@@ -143,35 +141,37 @@ void AMapwarHUD::DrawEquipment(const AMapwarController& pc,const menu::Canvas& u
         const auto& model=weaponDefinition(slot,v);
         const bool selected=v==pending;
         const bool hover=r.contains(ui.mouseX,ui.mouseY);
-        const float edge=selected ? 4.f : 1.f;
-        ui.box(r,selected ? Ink::Mint : hover ? Ink::Seafoam : Ink::Grid);
-        ui.box({r.x+edge,r.y+edge,r.w-edge*2,r.h-edge*2},Ink::Panel);
-        ui.box({r.x+edge,r.y+edge,r.w-edge*2,145-edge},selected ? Ink::Teal : Ink::Background);
-        ui.symbol({r.x+14,r.y+11,29,29},modelIcons[int(v)],modelInks[int(v)]);
+        ui.panelBox(r,selected ? SurfaceKind::CardActive : hover ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,9.f);
+        if (selected) {
+            ui.box({r.x+10,r.y,r.w-20,3},Ink::Mint);
+            ui.frameAccent({r.x+4,r.y+4,r.w-8,r.h-8},Ink::Mint,true);
+        }
+        ui.panelBox({r.x+8,r.y+8,r.w-16,136},SurfaceKind::Recessed,selected ? Ink::Mint : Ink::Grid,7.f);
+        ui.symbol({r.x+16,r.y+15,26,26},modelIcons[int(v)],modelInks[int(v)]);
         const FString name=UTF8_TO_TCHAR(model.stats.name);
         const int separator=name.Find(TEXT("・"));
         const FString family=separator==INDEX_NONE ? name : name.Left(separator);
-        ui.text(r.x+50,r.y+11,20,TCHAR_TO_UTF8(*family),Ink::Paper);
+        ui.text(r.x+49,r.y+15,19,TCHAR_TO_UTF8(*family),selected ? Ink::Mint : Ink::Paper);
         if (v==active) {
-            ui.box({r.x+r.w-44,r.y+10,31,31},Ink::Mint);
-            ui.symbol({r.x+r.w-40,r.y+14,23,23},Glyph::Check,Ink::Background);
+            ui.panelBox({r.x+r.w-44,r.y+13,30,30},SurfaceKind::Primary,Ink::Mint,6.f);
+            ui.symbol({r.x+r.w-40,r.y+17,22,22},Glyph::Check,Ink::Background);
         }
-        ui.weaponArt({r.x+18,r.y+43,r.w-36,99},pc.EquipmentSlot,int(v));
+        ui.weaponArt({r.x+18,r.y+46,r.w-36,94},pc.EquipmentSlot,int(v));
         const auto values=comparisonScores(model);
         for (int i=0;i<UE_ARRAY_COUNT(metrics);++i) {
-            const float y=r.y+153+i*26.f;
+            const float y=r.y+155+i*25.f;
             const auto& metric=metrics[i];
-            ui.symbol({r.x+17,y,19,19},metric.icon,metric.ink);
+            ui.symbol({r.x+17,y,18,18},metric.icon,metric.ink);
             if (best[i]>0)
-                ui.meter({r.x+51,y+6,r.w-71,8},values[i]/best[i],metric.ink);
-            else ui.text(r.x+51,y,15,"—",Ink::Muted);
+                ui.meter({r.x+49,y+5,r.w-68,8},values[i]/best[i],metric.ink);
+            else ui.text(r.x+49,y,14,"—",Ink::Muted);
         }
     }
 
     const auto& model=weaponDefinition(slot,pending);
-    ui.box({56,505,1168,97},Ink::Panel);
-    ui.box({56,505,4,97},Ink::Mint);
-    ui.text(75,515,23,model.stats.name,Ink::Paper);
+    ui.panelBox({56,505,1168,97},SurfaceKind::Panel,Ink::Mint,9.f);
+    ui.box({56,513,4,81},Ink::Mint);
+    ui.text(76,516,22,model.stats.name,Ink::Paper);
     const char* damageLabel=isLauncher(slot) ? "爆風中心" : slot==Weapon::Rifle ? "スコープ胴" :
         slot==Weapon::Shotgun || slot==Weapon::Gatling ? "胴・全粒" : "胴";
     const FString values[]={
@@ -182,8 +182,9 @@ void AMapwarHUD::DrawEquipment(const AMapwarController& pc,const menu::Canvas& u
     };
     for (int i=0;i<UE_ARRAY_COUNT(metrics);++i) {
         const float x=429.f+i*194.f;
-        ui.symbol({x,519,23,23},metrics[i].icon,metrics[i].ink);
-        ui.text(x+30,520,16,TCHAR_TO_UTF8(*values[i]),Ink::Paper);
+        ui.panelBox({x-8,514,184,32},SurfaceKind::Recessed,metrics[i].ink,6.f);
+        ui.symbol({x,519,21,21},metrics[i].icon,metrics[i].ink);
+        ui.text(x+28,521,15,TCHAR_TO_UTF8(*values[i]),Ink::Paper);
     }
 
     FString detail=FString::Printf(TEXT("取り出し %.2f 秒"),model.stats.drawSeconds());

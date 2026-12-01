@@ -70,13 +70,12 @@ void drawInstructions(const menu::Canvas& ui,bool guest,bool pinned) {
     for (int i=0;i<3;++i) {
         const float x=36.f+94.f*i;
         const bool current=!guest && i==(pinned ? 2 : 1);
-        ui.box({x,166,78,86},current ? C::Mint : C::Grid);
-        ui.box({x+2,168,74,82},C::Panel);
-        ui.symbol({x+19,173,40,40},icons[i],current ? C::Mint : C::Paper);
-        ui.text(x+8,226,14,labels[i],current ? C::Mint : C::Paper);
+        ui.panelBox({x,166,78,86},current ? menu::SurfaceKind::CardActive : menu::SurfaceKind::Card,C::Mint,7.f);
+        ui.symbol({x+20,174,38,38},icons[i],current ? C::Mint : C::Paper);
+        ui.centered({x+2,222,74,22},labels[i],12,current ? C::Mint : C::Paper);
         if (i<2) ui.symbol({x+79,197,15,16},G::ChevronRight,C::Muted);
     }
-    ui.text(36,266,14,"ホイールで拡大・縮小",C::Muted);
+    ui.text(36,266,13,"ホイールで拡大・縮小",C::Muted);
 }
 
 void drawProgress(const Progress& p,const menu::Canvas& ui) {
@@ -85,7 +84,7 @@ void drawProgress(const Progress& p,const menu::Canvas& ui) {
     char amount[12],timer[40];
     std::snprintf(amount,sizeof(amount),"%d%%",p.percent);
     std::snprintf(timer,sizeof(timer),"%lld:%02lld",static_cast<long long>(seconds/60),static_cast<long long>(seconds%60));
-    ui.box({36,154,270,125},C::Panel);
+    ui.panelBox({36,154,270,125},menu::SurfaceKind::Card,C::Mint,8.f);
     if (p.stage<0 || p.stage==7) {
         ui.symbol({50,163,42,40},G::Folder,C::Seafoam);
         ui.symbol({99,173,22,22},G::ChevronRight,C::Muted);
@@ -95,27 +94,28 @@ void drawProgress(const Progress& p,const menu::Canvas& ui) {
         const int group=p.stage<1 ? 0 : p.stage<2 ? 1 : p.stage<6 ? 2 : 3;
         for (int i=0;i<4;++i) {
             const float x=50.f+i*62;
-            ui.box({x,165,40,38},i==group ? C::Mint : C::Grid);
+            ui.panelBox({x,165,40,38},i==group ? menu::SurfaceKind::Primary : menu::SurfaceKind::Recessed,C::Mint,6.f);
             ui.symbol({x+6,169,28,28},i<group ? G::Check : icons[i],
                       i==group ? C::Background : i<group ? C::Mint : C::Muted);
             if (i<3) ui.symbol({x+43,177,15,15},G::ChevronRight,C::Muted);
         }
     }
-    ui.text(50,212,16,p.label,C::Paper);
+    ui.text(50,212,15,p.label,C::Paper);
     ui.meter({50,241,178,10},p.percent/100.f,C::Mint,8);
-    ui.text(241,234,19,amount,C::Mint);
+    ui.text(241,234,18,amount,C::Mint);
     ui.symbol({194,304,22,22},G::Timer,C::Muted);
     ui.text(223,306,16,timer,C::Paper);
-    if (p.percent<100) ui.text(36,348,14,p.remainingLabel(now).c_str(),C::Muted);
+    if (p.percent<100) ui.text(36,348,13,p.remainingLabel(now).c_str(),C::Muted);
 }
 
 void drawLibrary(const Picker& p,const menu::Canvas& ui) {
-    ui.box(libraryPanel,C::Background);
-    ui.symbol({372,99,27,27},G::Folder,C::Mint);
-    ui.text(407,104,17,"保存した街",C::Paper);
+    ui.panelBox(libraryPanel,menu::SurfaceKind::Modal,C::Mint,10.f);
+    ui.symbol({372,99,26,26},G::Folder,C::Mint);
+    ui.text(407,103,17,"保存した街",C::Paper);
     char count[32];
     std::snprintf(count,sizeof(count),"%zu",p.saved.size());
-    ui.text(703,105,16,count,C::Mint);
+    ui.panelBox({694,99,52,26},menu::SurfaceKind::Recessed,C::Mint,5.f);
+    ui.centered({694,99,52,26},count,15,C::Mint);
     if (p.saved.empty()) {
         ui.symbol({521,196,82,82},G::Folder,C::Muted);
         ui.text(473,300,16,"保存した街はありません",C::Muted);
@@ -127,41 +127,41 @@ void drawLibrary(const Picker& p,const menu::Canvas& ui) {
         const auto& m=p.saved[index];
         const Rect r=libraryRow(i);
         const bool loaded=p.atLoadedPin(m.lat,m.lon), hot=r.contains(ui.mouseX,ui.mouseY);
-        ui.box(r,hot ? C::Paper : loaded ? C::Mint : C::Grid);
-        ui.box({r.x+2,r.y+2,r.w-4,r.h-4},C::Panel);
-        ui.symbol({r.x+10,r.y+7,32,32},G::Pin,loaded ? C::Mint : C::Seafoam);
+        ui.panelBox(r,loaded ? menu::SurfaceKind::CardActive : hot ? menu::SurfaceKind::CardHot : menu::SurfaceKind::Card,C::Mint,7.f);
+        ui.symbol({r.x+10,r.y+8,30,30},G::Pin,loaded ? C::Mint : C::Seafoam);
         char coordinates[72];
         std::snprintf(coordinates,sizeof(coordinates),"%.7f, %.7f",m.lat,m.lon);
-        ui.text(r.x+55,r.y+13,17,coordinates,C::Paper);
-        ui.symbol({r.x+r.w-38,r.y+11,25,25},loaded ? G::Check : G::Play,loaded ? C::Mint : C::Muted);
+        ui.text(r.x+52,r.y+13,16,coordinates,C::Paper);
+        ui.symbol({r.x+r.w-38,r.y+11,24,24},loaded ? G::Check : G::Play,loaded ? C::Mint : C::Muted);
     }
     if (p.libraryPage>0) ui.action(libraryPrev,G::ChevronLeft,"前へ");
     if ((p.libraryPage+1)*libraryPageSize<int(p.saved.size())) ui.action(libraryNext,G::ChevronRight,"次へ");
     char page[32];
     std::snprintf(page,sizeof(page),"%d / %d",p.libraryPage+1,(int(p.saved.size())+libraryPageSize-1)/libraryPageSize);
-    ui.text(672,439,16,page,C::Muted);
+    ui.text(672,439,15,page,C::Muted);
 }
 }
 
 void drawPickerControls(const Picker& p,const menu::Canvas& ui) {
     const bool guest=p.use==Use::RoomGuest;
     const bool saveFailed=!p.error.empty() && p.lastRequest==Action::Save;
-    ui.box({1002,668,254,28},C::Panel);
-    ui.text(1014,673,14,"© OpenStreetMap contributors",C::Paper);
-    ui.symbol({36,39,38,38},G::Globe,C::Mint);
-    ui.text(36,107,27,guest ? "部屋の地図" : p.busy ? "街を準備中" : "世界地図",C::Paper);
+    ui.panelBox({1002,666,248,26},menu::SurfaceKind::HudGlass,C::Grid,5.f);
+    ui.centered({1002,666,248,26},"© OpenStreetMap contributors",12,C::Muted);
+    ui.symbol({36,39,36,36},G::Globe,C::Mint);
+    ui.box({36,109,4,26},C::Mint);
+    ui.text(50,106,26,guest ? "部屋の地図" : p.busy ? "街を準備中" : "世界地図",C::Paper);
     if (p.busy) drawProgress(p.progress,ui);
     else drawInstructions(ui,guest,p.pinned);
     ui.action(minusButton,G::ZoomOut,"縮小");
     ui.action(plusButton,G::ZoomIn,"拡大");
-    ui.box({36,378,270,100},C::Panel);
+    ui.panelBox({36,378,270,100},menu::SurfaceKind::Card,p.pinned ? C::Orange : C::Grid,8.f);
     ui.symbol({49,391,33,36},p.pinned ? G::Pin : G::Target,p.pinned ? C::Orange : C::Muted);
     if (p.pinned) {
         char coords[72];
         std::snprintf(coords,sizeof(coords),"%.5f, %.5f",p.latitude(),p.longitude());
-        ui.text(91,391,16,coords,C::Paper);
-        ui.text(91,418,14,"500 m × 500 m",C::Muted);
-    } else ui.text(91,402,16,guest ? "選択を待っています" : "地図上の地点を選択",C::Paper);
+        ui.text(91,391,15,coords,C::Paper);
+        ui.text(91,417,13,"500 m × 500 m",C::Muted);
+    } else ui.text(91,402,15,guest ? "選択を待っています" : "地図上の地点を選択",C::Paper);
     drawCoverageLegend(p,ui);
     if (!p.busy && !guest) {
         const bool retry=!p.error.empty() && !saveFailed;

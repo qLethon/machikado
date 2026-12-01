@@ -2,6 +2,7 @@
 #include "ToyArmory.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Misc/CommandLine.h"
@@ -34,7 +35,7 @@ struct Pen {
         canvas->DrawItem(item);
     }
     void arc(float x,float y,float r,float start,float sweep,float width=.055f) const {
-        const int steps=FMath::Max(1,FMath::CeilToInt(FMath::Abs(sweep)/12));
+        const int steps=FMath::Max(1,FMath::CeilToInt(FMath::Abs(sweep)/10));
         for (int i=0;i<steps;++i) {
             const float a=FMath::DegreesToRadians(start+sweep*i/steps),b=FMath::DegreesToRadians(start+sweep*(i+1)/steps);
             line(x+std::cos(a)*r,y+std::sin(a)*r,x+std::cos(b)*r,y+std::sin(b)*r,width);
@@ -328,5 +329,397 @@ void weapon(UCanvas* canvas,menu::Rect area,int slot,int variant,float scale,flo
             cycles=0;
         }
     }
+}
+
+namespace {
+struct ShapeBatch {
+    TArray<FCanvasUVTri> tris;
+
+    void tri(FVector2D a,FVector2D b,FVector2D c,FLinearColor ca,FLinearColor cb,FLinearColor cc) {
+        auto& t=tris.AddDefaulted_GetRef();
+        t.V0_Pos=a; t.V1_Pos=b; t.V2_Pos=c;
+        t.V0_Color=ca; t.V1_Color=cb; t.V2_Color=cc;
+    }
+    void quad(FVector2D a,FVector2D b,FVector2D c,FVector2D d,FLinearColor ca,FLinearColor cb,FLinearColor cc,FLinearColor cd) {
+        tri(a,b,c,ca,cb,cc);
+        tri(a,c,d,ca,cc,cd);
+    }
+    void rectGrad(float x,float y,float w,float h,FLinearColor top,FLinearColor bot) {
+        if (w<=0 || h<=0) return;
+        quad({x,y},{x+w,y},{x+w,y+h},{x,y+h},top,top,bot,bot);
+    }
+    void rectSolid(float x,float y,float w,float h,FLinearColor col) {
+        rectGrad(x,y,w,h,col,col);
+    }
+    static void roundedPerimeter(float x,float y,float w,float h,float r,TArray<FVector2D>& out) {
+        out.Reset();
+        r=FMath::Clamp(r,0.f,FMath::Min(w,h)*.48f);
+        if (r<0.75f) {
+            out.Reserve(4);
+            out.Add({x,y}); out.Add({x+w,y}); out.Add({x+w,y+h}); out.Add({x,y+h});
+            return;
+        }
+        constexpr int segs=4;
+        out.Reserve((segs+1)*4);
+        const FVector2D centers[4]={
+            {x+w-r,y+r},   // TR
+            {x+w-r,y+h-r}, // BR
+            {x+r,y+h-r},   // BL
+            {x+r,y+r}      // TL
+        };
+        const float startDeg[4]={-90.f,0.f,90.f,180.f};
+        for (int c=0;c<4;++c) {
+            for (int s=0;s<=segs;++s) {
+                const float rad=FMath::DegreesToRadians(startDeg[c]+90.f*s/segs);
+                out.Add(centers[c]+FVector2D(FMath::Cos(rad),FMath::Sin(rad))*r);
+            }
+        }
+    }
+    void roundedGrad(float x,float y,float w,float h,float r,FLinearColor top,FLinearColor bot) {
+        if (w<=0 || h<=0) return;
+        TArray<FVector2D> ring;
+        roundedPerimeter(x,y,w,h,r,ring);
+        const FVector2D center(x+w*.5f,y+h*.5f);
+        const FLinearColor mid=FMath::Lerp(top,bot,.5f);
+        const auto colorAt=[&](const FVector2D& p) {
+            const float t=FMath::Clamp((float(p.Y)-y)/FMath::Max(1.f,h),0.f,1.f);
+            return FMath::Lerp(top,bot,t);
+        };
+        const int n=ring.Num();
+        for (int i=0;i<n;++i) {
+            const auto& a=ring[i];
+            const auto& b=ring[(i+1)%n];
+            tri(center,a,b,mid,colorAt(a),colorAt(b));
+        }
+    }
+    void roundedOutline(float x,float y,float w,float h,float r,float thickness,FLinearColor top,FLinearColor bot) {
+        if (w<=0 || h<=0 || thickness<=0) return;
+        TArray<FVector2D> outer,inner;
+        roundedPerimeter(x,y,w,h,r,outer);
+        const float ix=x+thickness, iy=y+thickness, iw=FMath::Max(0.f,w-thickness*2), ih=FMath::Max(0.f,h-thickness*2);
+        roundedPerimeter(ix,iy,iw,ih,FMath::Max(0.f,r-thickness),inner);
+        if (outer.Num()!=inner.Num()) return;
+        const auto colorAt=[&](const FVector2D& p) {
+            const float t=FMath::Clamp((float(p.Y)-y)/FMath::Max(1.f,h),0.f,1.f);
+            return FMath::Lerp(top,bot,t);
+        };
+        const int n=outer.Num();
+        for (int i=0;i<n;++i) {
+            const int j=(i+1)%n;
+            const FLinearColor ca=colorAt(outer[i]), cb=colorAt(outer[j]);
+            quad(outer[i],outer[j],inner[j],inner[i],ca,cb,cb,ca);
+        }
+    }
+    void dropShadow(float x,float y,float w,float h,float r,float spread,float offsetY,float alpha) {
+        if (w<=0 || h<=0 || spread<=0 || alpha<=0) return;
+        TArray<FVector2D> inner,outer;
+        const float sy=y+offsetY;
+        roundedPerimeter(x,sy,w,h,r,inner);
+        roundedPerimeter(x-spread,sy-spread*.55f,w+spread*2.f,h+spread*1.75f,r+spread*.8f,outer);
+        if (inner.Num()!=outer.Num()) return;
+        const FLinearColor dark(0.f,0.f,0.f,alpha);
+        const FLinearColor clear(0.f,0.f,0.f,0.f);
+        // Core shadow behind the card
+        roundedGrad(x,sy,w,h,r,dark,dark);
+        // Soft feathered skirt
+        const int n=inner.Num();
+        for (int i=0;i<n;++i) {
+            const int j=(i+1)%n;
+            quad(inner[i],inner[j],outer[j],outer[i],dark,dark,clear,clear);
+        }
+    }
+    void flush(UCanvas* canvas) {
+        if (!canvas || tris.IsEmpty()) return;
+        FCanvasTriangleItem item(tris,canvas->DefaultTexture->GetResource());
+        item.BlendMode=SE_BLEND_Translucent;
+        canvas->DrawItem(item);
+        tris.Reset();
+    }
+};
+
+FLinearColor srgb(uint8 r,uint8 g,uint8 b,uint8 a=255) {
+    FLinearColor c(FColor(r,g,b,a));
+    c.A=a/255.f;
+    return c;
+}
+FLinearColor withAlpha(FLinearColor c,float a) { c.A=a; return c; }
+}
+
+void surface(UCanvas* canvas,menu::Rect area,menu::SurfaceKind kind,FLinearColor accent,float radius,float scale,float ox,float oy) {
+    using K=menu::SurfaceKind;
+    if (!canvas || area.w<=0 || area.h<=0) return;
+    const float x=ox+area.x*scale, y=oy+area.y*scale, w=area.w*scale, h=area.h*scale;
+    float baseR=radius>0.f ? radius :
+        (kind==K::Modal || kind==K::Panel) ? 9.f :
+        (kind==K::Keycap || kind==K::KeycapPrimary || kind==K::Recessed) ? 4.f :
+        (kind==K::Toast || kind==K::HudGlass || kind==K::HudActive) ? 6.f : 7.f;
+    const float r=FMath::Min(baseR*scale,FMath::Min(w,h)*.44f);
+    const float px=FMath::Max(1.f,scale);
+
+    ShapeBatch b;
+    FLinearColor top{},bot{},borderTop{},borderBot{},sheen(1.f,1.f,1.f,0.f);
+    float borderW=px;
+    float shadowSpread=0.f, shadowOff=0.f, shadowAlpha=0.f;
+    bool topAccentBar=false, leftAccentBar=false, bottomBevel=false;
+    FLinearColor barColor=accent;
+
+    switch (kind) {
+    case K::Panel:
+        top=srgb(15,23,33,238); bot=srgb(10,16,24,244);
+        borderTop=srgb(148,195,220,46); borderBot=srgb(70,104,128,28);
+        sheen=srgb(220,242,255,14);
+        shadowSpread=10.f*scale; shadowOff=4.f*scale; shadowAlpha=.42f;
+        break;
+    case K::Modal:
+        top=srgb(16,25,36,246); bot=srgb(10,16,24,250);
+        borderTop=withAlpha(accent,.42f); borderBot=srgb(88,125,152,48);
+        sheen=srgb(225,248,255,18);
+        shadowSpread=16.f*scale; shadowOff=7.f*scale; shadowAlpha=.56f;
+        topAccentBar=true;
+        break;
+    case K::Card:
+        top=srgb(24,36,50,242); bot=srgb(18,27,38,246);
+        borderTop=srgb(150,192,216,44); borderBot=srgb(72,98,120,30);
+        sheen=srgb(225,245,255,14);
+        shadowSpread=5.f*scale; shadowOff=2.f*scale; shadowAlpha=.26f;
+        break;
+    case K::CardHot:
+        top=srgb(30,50,64,248); bot=srgb(21,36,48,250);
+        borderTop=withAlpha(accent,.88f); borderBot=withAlpha(accent,.46f);
+        sheen=withAlpha(accent,.12f);
+        borderW=1.35f*px;
+        shadowSpread=8.f*scale; shadowOff=3.f*scale; shadowAlpha=.36f;
+        break;
+    case K::CardActive:
+        top=srgb(20,66,72,248); bot=srgb(14,44,52,250);
+        borderTop=withAlpha(accent,.95f); borderBot=withAlpha(accent,.52f);
+        sheen=withAlpha(accent,.15f);
+        borderW=1.5f*px;
+        shadowSpread=7.f*scale; shadowOff=2.5f*scale; shadowAlpha=.32f;
+        break;
+    case K::Primary:
+        top=srgb(66,238,194,255); bot=srgb(32,196,154,255);
+        borderTop=srgb(188,255,238,160); borderBot=srgb(20,140,112,180);
+        sheen=srgb(255,255,255,45);
+        shadowSpread=8.f*scale; shadowOff=3.f*scale; shadowAlpha=.34f;
+        break;
+    case K::PrimaryHot:
+        top=srgb(112,250,214,255); bot=srgb(52,220,178,255);
+        borderTop=srgb(235,255,248,220); borderBot=srgb(52,215,172,200);
+        sheen=srgb(255,255,255,70);
+        borderW=1.4f*px;
+        shadowSpread=11.f*scale; shadowOff=3.f*scale; shadowAlpha=.42f;
+        break;
+    case K::Quiet:
+        top=srgb(22,33,46,216); bot=srgb(16,25,36,226);
+        borderTop=srgb(140,176,204,38); borderBot=srgb(76,102,126,26);
+        sheen=srgb(220,240,255,10);
+        break;
+    case K::QuietHot:
+        top=srgb(31,48,64,238); bot=srgb(23,36,50,244);
+        borderTop=withAlpha(accent,.82f); borderBot=withAlpha(accent,.42f);
+        sheen=withAlpha(accent,.11f);
+        borderW=1.25f*px;
+        break;
+    case K::Disabled:
+        top=srgb(19,27,36,200); bot=srgb(15,22,30,208);
+        borderTop=srgb(90,112,132,26); borderBot=srgb(64,82,98,20);
+        break;
+    case K::HudGlass:
+        top=srgb(13,20,30,214); bot=srgb(8,13,20,224);
+        borderTop=srgb(176,214,236,44); borderBot=srgb(86,118,142,26);
+        sheen=srgb(235,248,255,15);
+        shadowSpread=6.f*scale; shadowOff=2.f*scale; shadowAlpha=.36f;
+        break;
+    case K::HudActive:
+        top=srgb(19,56,64,234); bot=srgb(12,32,42,240);
+        borderTop=withAlpha(accent,.90f); borderBot=withAlpha(accent,.44f);
+        sheen=withAlpha(accent,.14f);
+        shadowSpread=7.f*scale; shadowOff=2.f*scale; shadowAlpha=.40f;
+        topAccentBar=true;
+        break;
+    case K::Keycap:
+        top=srgb(16,24,34,242); bot=srgb(11,17,25,248);
+        borderTop=srgb(142,174,200,56); borderBot=srgb(52,70,88,60);
+        bottomBevel=true;
+        break;
+    case K::KeycapPrimary:
+        top=srgb(10,30,30,232); bot=srgb(6,20,22,242);
+        borderTop=srgb(32,96,86,90); borderBot=srgb(4,12,14,130);
+        bottomBevel=true;
+        break;
+    case K::Recessed:
+        top=srgb(10,16,24,230); bot=srgb(14,21,31,236);
+        borderTop=srgb(40,56,74,56); borderBot=srgb(118,150,176,32);
+        break;
+    case K::RedHeader:
+        top=srgb(132,30,48,242); bot=srgb(74,18,32,248);
+        borderTop=srgb(255,112,130,150); borderBot=srgb(255,88,108,58);
+        sheen=srgb(255,180,190,22);
+        topAccentBar=true;
+        barColor=srgb(255,88,108,255);
+        break;
+    case K::BlueHeader:
+        top=srgb(22,76,128,242); bot=srgb(14,44,78,248);
+        borderTop=srgb(112,196,255,150); borderBot=srgb(74,178,255,58);
+        sheen=srgb(185,228,255,22);
+        topAccentBar=true;
+        barColor=srgb(74,178,255,255);
+        break;
+    case K::Toast:
+        top=srgb(14,22,32,232); bot=srgb(9,15,23,238);
+        borderTop=withAlpha(accent,.56f); borderBot=srgb(94,126,152,38);
+        sheen=srgb(235,248,255,16);
+        shadowSpread=7.f*scale; shadowOff=3.f*scale; shadowAlpha=.42f;
+        leftAccentBar=true;
+        break;
+    }
+
+    if (shadowSpread>0.f) b.dropShadow(x,y,w,h,r,shadowSpread,shadowOff,shadowAlpha);
+    b.roundedGrad(x,y,w,h,r,top,bot);
+    if (sheen.A>0.f && h>6.f*scale) {
+        const float sheenH=FMath::Min(h*.42f,24.f*scale);
+        b.rectGrad(x+FMath::Max(r*.5f,px),y+px,FMath::Max(0.f,w-FMath::Max(r,px*2.f)),sheenH,sheen,withAlpha(sheen,0.f));
+    }
+    b.roundedOutline(x,y,w,h,r,borderW,borderTop,borderBot);
+    if (bottomBevel && h>6.f*scale) {
+        b.rectSolid(x+r*.6f,y+h-2.f*px,FMath::Max(0.f,w-r*1.2f),2.f*px,FLinearColor(0.f,0.f,0.f,.36f));
+    }
+    if (topAccentBar && w>8.f*scale) {
+        const float barH=FMath::Max(2.f,2.5f*scale);
+        const float inset=FMath::Min(r*.55f,w*.15f);
+        b.rectGrad(x+inset,y,w-inset*2.f,barH,barColor,withAlpha(barColor,.75f));
+    }
+    if (leftAccentBar && h>8.f*scale) {
+        const float barW=FMath::Max(2.5f,3.f*scale);
+        const float inset=FMath::Min(r*.55f,h*.2f);
+        b.rectGrad(x,y+inset,barW,h-inset*2.f,barColor,withAlpha(barColor,.7f));
+    }
+    b.flush(canvas);
+}
+
+void frame(UCanvas* canvas,menu::Rect area,FLinearColor color,bool brackets,float scale,float ox,float oy) {
+    if (!canvas || area.w<=0 || area.h<=0) return;
+    const float x=ox+area.x*scale, y=oy+area.y*scale, w=area.w*scale, h=area.h*scale;
+    const float px=FMath::Max(1.f,scale);
+    ShapeBatch b;
+    if (!brackets) {
+        b.roundedOutline(x,y,w,h,6.f*scale,1.5f*px,color,withAlpha(color,.55f));
+    } else {
+        const float len=FMath::Min(12.f*scale,FMath::Min(w,h)*.24f);
+        const float t=FMath::Max(1.5f,2.f*scale);
+        // Top-left
+        b.rectSolid(x,y,len,t,color); b.rectSolid(x,y,t,len,color);
+        // Top-right
+        b.rectSolid(x+w-len,y,len,t,color); b.rectSolid(x+w-t,y,t,len,color);
+        // Bottom-left
+        b.rectSolid(x,y+h-t,len,t,color); b.rectSolid(x,y+h-len,t,len,color);
+        // Bottom-right
+        b.rectSolid(x+w-len,y+h-t,len,t,color); b.rectSolid(x+w-t,y+h-len,t,len,color);
+    }
+    b.flush(canvas);
+}
+
+void progressBar(UCanvas* canvas,menu::Rect area,float amount,FLinearColor color,int steps,float scale,float ox,float oy) {
+    if (!canvas || area.w<=0 || area.h<=0) return;
+    amount=FMath::Clamp(amount,0.f,1.f);
+    steps=FMath::Max(1,steps);
+    const float x=ox+area.x*scale, y=oy+area.y*scale, w=area.w*scale, h=area.h*scale;
+    const float gap=steps>1 ? FMath::Clamp(3.f*scale,1.5f,w/(steps*3.f)) : 0.f;
+    const float cell=(w-gap*(steps-1))/steps;
+    const float r=FMath::Min(2.5f*scale,h*.45f);
+    const FLinearColor troughTop=srgb(12,18,27,220);
+    const FLinearColor troughBot=srgb(24,35,48,220);
+    const FLinearColor troughRim=srgb(90,120,145,38);
+    const FLinearColor fillTop=FMath::Lerp(color,FLinearColor::White,.22f);
+    const FLinearColor fillBot=FMath::Lerp(color,FLinearColor::Black,.18f);
+    ShapeBatch b;
+    for (int i=0;i<steps;++i) {
+        const float cx=x+i*(cell+gap);
+        b.roundedGrad(cx,y,cell,h,r,troughTop,troughBot);
+        if (h>=4.f*scale) b.roundedOutline(cx,y,cell,h,r,FMath::Max(1.f,.75f*scale),troughRim,troughRim);
+        const float val=FMath::Clamp(amount*steps-i,0.f,1.f);
+        if (val>0.001f) {
+            const float fw=cell*val;
+            b.roundedGrad(cx,y,fw,h,FMath::Min(r,fw*.45f),fillTop,fillBot);
+            if (fw>3.f*scale && h>=4.f*scale) {
+                b.rectSolid(cx+1.f,y,FMath::Max(0.f,fw-2.f),FMath::Max(1.f,scale*.9f),FLinearColor(1.f,1.f,1.f,.28f));
+            }
+        }
+    }
+    b.flush(canvas);
+}
+
+void backdrop(UCanvas* canvas,float clipW,float clipH,float scale,float ox,float oy,double seconds) {
+    if (!canvas || clipW<=0 || clipH<=0) return;
+    ShapeBatch b;
+    // Rich obsidian-navy base gradient
+    b.quad({0,0},{clipW,0},{clipW,clipH},{0,clipH},
+           srgb(10,17,26,255),srgb(12,22,32,255),srgb(7,12,18,255),srgb(9,15,22,255));
+    // Soft ambient teal-mint wash in upper-left & subtle azure glow in lower-right
+    const float pulse=float(.88+.12*std::sin(seconds*.6));
+    const FLinearColor mintGlow=srgb(38,216,174,uint8(24*pulse));
+    const FLinearColor clearMint=srgb(38,216,174,0);
+    b.quad({0,0},{clipW*.62f,0},{clipW*.35f,clipH*.58f},{0,clipH*.65f},mintGlow,clearMint,clearMint,clearMint);
+    const FLinearColor blueGlow=srgb(56,144,230,uint8(18*pulse));
+    const FLinearColor clearBlue=srgb(56,144,230,0);
+    b.quad({clipW,clipH},{clipW*.45f,clipH},{clipW*.65f,clipH*.42f},{clipW,clipH*.35f},blueGlow,clearBlue,clearBlue,clearBlue);
+
+    // Subtle tactical map coordinate grid inside 1280x720 safe region
+    const float step=64.f*scale;
+    const FLinearColor gridLine=srgb(138,188,212,12);
+    const FLinearColor tickCol=srgb(88,218,188,24);
+    const float lineW=FMath::Max(1.f,.85f*scale);
+    for (float gx=ox; gx<=ox+1280.f*scale+.5f; gx+=step)
+        b.rectSolid(gx,0,lineW,clipH,gridLine);
+    for (float gy=oy; gy<=oy+720.f*scale+.5f; gy+=step)
+        b.rectSolid(0,gy,clipW,lineW,gridLine);
+    const float tick=3.5f*scale;
+    for (float gy=oy+step; gy<oy+720.f*scale-1.f; gy+=step*2.f) {
+        for (float gx=ox+step; gx<ox+1280.f*scale-1.f; gx+=step*2.f) {
+            b.rectSolid(gx-tick,gy,tick*2.f+lineW,lineW,tickCol);
+            b.rectSolid(gx,gy-tick,lineW,tick*2.f+lineW,tickCol);
+        }
+    }
+    b.flush(canvas);
+}
+
+void heroScrim(UCanvas* canvas,float clipW,float clipH,float scale,float ox,float oy,float darkness) {
+    if (!canvas || clipW<=0 || clipH<=0) return;
+    darkness=FMath::Clamp(darkness,0.f,1.f);
+    ShapeBatch b;
+    // Top bar atmospheric fade
+    b.rectGrad(0,0,clipW,FMath::Max(145.f*scale,oy+135.f*scale),
+               srgb(7,12,19,uint8(232*darkness)),srgb(7,12,19,uint8(120*darkness)));
+    // Full cinematic dark veil (lighter on upper-right where hero art breathes, deeper on left/bottom for text contrast)
+    const FLinearColor tl=srgb(8,14,22,uint8(186*darkness));
+    const FLinearColor tr=srgb(8,15,24,uint8(142*darkness));
+    const FLinearColor bl=srgb(6,11,18,uint8(232*darkness));
+    const FLinearColor br=srgb(7,13,20,uint8(216*darkness));
+    b.quad({0,0},{clipW,0},{clipW,clipH},{0,clipH},tl,tr,br,bl);
+    // Soft aqua-mint bottom-left ambient rim
+    const FLinearColor accent=srgb(42,226,180,uint8(22*darkness));
+    const FLinearColor zero=srgb(42,226,180,0);
+    b.quad({0,clipH},{clipW*.55f,clipH},{clipW*.3f,clipH*.62f},{0,clipH*.58f},accent,zero,zero,zero);
+    // Faint tactical coordinate grid overlay
+    const float step=80.f*scale;
+    const FLinearColor gridLine=srgb(170,216,236,9);
+    const float lineW=FMath::Max(1.f,.85f*scale);
+    for (float gx=ox; gx<=ox+1280.f*scale+.5f; gx+=step) b.rectSolid(gx,0,lineW,clipH,gridLine);
+    for (float gy=oy; gy<=oy+720.f*scale+.5f; gy+=step) b.rectSolid(0,gy,clipW,lineW,gridLine);
+    b.flush(canvas);
+}
+
+void centeredText(UCanvas* canvas,UFont* font,menu::Rect area,const char* str,float size,FLinearColor color,bool shadow,float scale,float ox,float oy) {
+    static const bool noText=FParse::Param(FCommandLine::Get(),TEXT("MapwarVisualNoText"));
+    if (noText || !canvas || !font || !str || !*str) return;
+    auto fontInfo=font->GetLegacySlateFontInfo();
+    fontInfo.Size=FMath::Max(1.f,fontInfo.Size*size*scale/21.f);
+    const FVector2D center(ox+(area.x+area.w*.5f)*scale,oy+(area.y+area.h*.5f)*scale);
+    FCanvasTextItem item(center,FText::FromString(UTF8_TO_TCHAR(str)),fontInfo,color);
+    item.bCentreX=true;
+    item.bCentreY=true;
+    if (shadow) item.EnableShadow(FLinearColor(0.f,0.f,0.f,.62f),FVector2D(FMath::Max(1.f,scale),FMath::Max(1.f,scale)));
+    canvas->DrawItem(item);
 }
 }

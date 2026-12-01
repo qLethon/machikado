@@ -170,7 +170,7 @@ void AMapwarController::DrawCollisionView(bool ShowBody) {
 
 void AMapwarHUD::DrawCollisionLegend(const AMapwarController& PC,const menu::Canvas& UI,float S,float X,float Y) {
     const float top=PC.Game.mode==district::Mode::CaptureBattery ? 178.f : 86.f;
-    UI.box({36,top,266,108},menu::Ink::Glass);
+    UI.panelBox({36,top,266,108},menu::SurfaceKind::HudGlass,menu::Ink::Mint,8.f);
     char Title[96];
     std::snprintf(Title,sizeof(Title),"当たり判定　%s で閉じる",PC.Bindings.Label(EPlayAction::CollisionView));
     UI.symbol({46,top+8,20,20},menu::Glyph::View,menu::Ink::Mint);

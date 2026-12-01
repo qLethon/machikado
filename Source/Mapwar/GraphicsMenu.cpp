@@ -43,10 +43,11 @@ void drawQuality(const Canvas& ui,const MouseSettings& prefs,const DisplaySettin
         for (auto quality : {GraphicsQuality::Auto,GraphicsQuality::Low,GraphicsQuality::High}) {
             const menu::Rect r=graphicsButton(option,quality);
             const bool selected=display.graphics[i]==quality && !locked;
-            ui.box(r,selected ? Ink::Mint : !locked && r.contains(ui.mouseX,ui.mouseY) ? Ink::Teal : Ink::Panel);
-            const Ink fg=selected ? Ink::Background : locked ? Ink::Muted : Ink::Paper;
+            const bool hot=!locked && r.contains(ui.mouseX,ui.mouseY);
+            ui.panelBox(r,selected ? SurfaceKind::Primary : locked ? SurfaceKind::Disabled : hot ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,6.f);
+            const Ink fg=selected ? Ink::Background : locked ? Ink::Muted : hot ? Ink::Mint : Ink::Paper;
             const char* label=quality==GraphicsQuality::Auto ? "自動" : quality==GraphicsQuality::Low ? row.low : row.high;
-            if (quality==GraphicsQuality::Auto) ui.symbol({r.x+13,r.y+6,19,19},Glyph::Settings,fg);
+            if (quality==GraphicsQuality::Auto) ui.symbol({r.x+13,r.y+7,18,18},Glyph::Settings,fg);
             else {
                 const int bars=quality==GraphicsQuality::Low ? 1 : 3;
                 for (int bar=0;bar<bars;++bar) {
@@ -55,11 +56,11 @@ void drawQuality(const Canvas& ui,const MouseSettings& prefs,const DisplaySettin
                 }
             }
             if (selected && (quality==GraphicsQuality::Auto || fallback)) {
-                ui.text(r.x+40,r.y+6,16,label,fg);
+                ui.text(r.x+38,r.y+7,15,label,fg);
                 const FString caption=fallback ? TEXT("現在：")+value : value;
-                ui.text(r.x+13,r.y+30,14,TCHAR_TO_UTF8(*caption),fg);
-            } else ui.text(r.x+13,r.y+29,17,label,fg);
-            if (selected) ui.symbol({r.x+r.w-32,r.y+8,20,20},Glyph::Check,fg);
+                ui.text(r.x+13,r.y+30,13,TCHAR_TO_UTF8(*caption),fg);
+            } else ui.text(r.x+13,r.y+29,16,label,fg);
+            if (selected) ui.symbol({r.x+r.w-31,r.y+8,19,19},Glyph::Check,fg);
         }
         if (locked) {
             ui.symbol({509,first.y+61,16,16},Glyph::Lock,Ink::Muted);
@@ -78,8 +79,9 @@ void drawScreen(const Canvas& ui,const MouseSettings& prefs,const DisplaySetting
     const auto size=display.displayResolution();
     char resolution[64];
     std::snprintf(resolution,sizeof(resolution),"%d × %d",size.X,size.Y);
-    ui.text(605,193,25,resolution,Ink::Paper);
-    if (display.desktopResolution()) ui.text(606,228,14,"デスクトップに合わせる",Ink::Mint);
+    ui.panelBox({572,192,350,48},SurfaceKind::Recessed,Ink::Mint,6.f);
+    ui.centered({572,192,350,display.desktopResolution() ? 31.f : 48.f},resolution,22,Ink::Paper);
+    if (display.desktopResolution()) ui.centered({572,222,350,16},"デスクトップに合わせる",12,Ink::Mint);
     ui.box({260,274,760,1},Ink::Grid);
     rowLabel(ui,1,vsyncButton(false).y,prefs.graphicsRow==1,Glyph::Swap,"垂直同期","画面の更新に同期");
     const bool vsync=display.vsyncEnabled();
@@ -105,9 +107,9 @@ void drawScreen(const Canvas& ui,const MouseSettings& prefs,const DisplaySetting
 }
 
 void menu::Canvas::graphics(const MouseSettings& prefs,const DisplaySettings& display) const {
-    box({215,26,850,669},Ink::Background);
-    symbol({260,53,36,34},Glyph::Monitor,Ink::Mint);
-    text(310,49,30,"グラフィック",Ink::Paper);
+    panelBox({215,24,850,673},SurfaceKind::Modal,Ink::Mint,10.f);
+    symbol({260,52,34,32},Glyph::Monitor,Ink::Mint);
+    text(308,49,29,"グラフィック",Ink::Paper);
     if (display.saveFailed) {
         symbol({800,57,22,22},Glyph::Warning,Ink::Orange);
         text(830,56,15,"保存できませんでした",Ink::Orange);
