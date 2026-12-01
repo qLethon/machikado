@@ -58,7 +58,10 @@ struct StreetFloor {
                 for (int x=x0;x<=x1;++x) bins[y*across+x].push_back(id);
         }
     }
-    float height(float x, float y, float fallback, float level) const {
+    // Editor stages may have several storeys and open drop-offs. They use
+    // maxZ to prevent a floor above the runner from snapping them back up.
+    float height(float x, float y, float fallback, float level,
+                 float maxZ=std::numeric_limits<float>::infinity()) const {
         if (bins.empty()) return fallback;
         double nearest=std::numeric_limits<double>::infinity();
         float result=fallback;
@@ -69,10 +72,38 @@ struct StreetFloor {
             const double v=(dy*(f.b.x-f.a.x)-dx*(f.b.y-f.a.y))/f.det;
             if (u < -1e-7 || v < -1e-7 || u+v > 1.0000001) continue;
             const float z=float(f.a.z+u*(f.b.z-f.a.z)+v*(f.c.z-f.a.z));
+            if (z>maxZ) continue;
             const double distance=std::abs(z-level);
             if (distance<nearest) { nearest=distance; result=z; }
         }
         return result;
+    }
+    template<class Emit>
+    void rayFaces(Point a,Point b,Emit emit) const {
+        if (bins.empty()) return;
+        const float x0=std::min(a.x,b.x),y0=std::min(a.y,b.y),x1=std::max(a.x,b.x),y1=std::max(a.y,b.y);
+        const int left=bin(x0),bottom=bin(y0);
+        for (int y=bottom;y<=bin(y1);++y) for (int x=left;x<=bin(x1);++x)
+            for (const auto index:bins[y*across+x]) {
+                const auto& f=faces[index];
+                if (x!=std::max(left,bin(std::min({f.a.x,f.b.x,f.c.x}))) ||
+                    y!=std::max(bottom,bin(std::min({f.a.y,f.b.y,f.c.y})))) continue;
+                emit(WorldCollision::Face{f.a,f.b,f.c});
+            }
+    }
+    bool intersectsSegment(Point from,Point to,Point* normal=nullptr) const {
+        float nearest=2.f;
+        rayFaces(from,to,[&](const WorldCollision::Face& f) {
+            const float hit=WorldCollision::segmentFraction(f,from,to);
+            if (hit<0 || hit>=nearest) return;
+            nearest=hit;
+            if (normal) {
+                const Point n=cross(difference(f.b,f.a),difference(f.c,f.a));
+                const float len=std::sqrt(dot(n,n));
+                *normal=along({},n,(dot(n,difference(to,from))>0 ? -1.f : 1.f)/len);
+            }
+        });
+        return nearest<=1.f;
     }
 };
 inline bool readMesh(const uint8_t *p, size_t size, Mesh &mesh) {
@@ -119,16 +150,17 @@ inline float bodyHeight(float crouch) {
 }
 inline float eyeHeight(float crouch) { return bodyHeight(crouch) - eyeToCrown; }
 // Map messages use these values. Keep existing district IDs stable.
-enum class MapKind { City = 0, Pin = 1, NightWorkshop = 2, ScanRoom = 3, OsakaExpo = 4, Apartment = 5, Factory = 6, FountainGarden = 7 };
+// Cast is a Mapwar Builder export (Content/District/Cast) played with its authored spawns and antenna.
+enum class MapKind { City = 0, Pin = 1, NightWorkshop = 2, ScanRoom = 3, OsakaExpo = 4, Apartment = 5, Factory = 6, FountainGarden = 7, Cast = 8 };
 inline constexpr std::array fixedRooms{MapKind::NightWorkshop, MapKind::ScanRoom, MapKind::OsakaExpo,
-                                      MapKind::Apartment, MapKind::Factory, MapKind::FountainGarden};
+                                      MapKind::Apartment, MapKind::Factory, MapKind::FountainGarden, MapKind::Cast};
 inline bool isFixedRoom(MapKind kind) { return std::find(fixedRooms.begin(),fixedRooms.end(),kind)!=fixedRooms.end(); }
 enum class Mode { FreeForAll, Explore, CaptureBattery, Sabotage };
 inline bool teamMode(Mode mode) { return mode==Mode::CaptureBattery || mode==Mode::Sabotage; }
 inline bool supportsTeamMode(MapKind kind,Mode mode) {
     if (kind==MapKind::FountainGarden) return teamMode(mode);
     if (mode==Mode::CaptureBattery) return kind==MapKind::Apartment || kind==MapKind::NightWorkshop;
-    if (mode==Mode::Sabotage) return kind==MapKind::Factory || kind==MapKind::NightWorkshop;
+    if (mode==Mode::Sabotage) return kind==MapKind::Factory || kind==MapKind::NightWorkshop || kind==MapKind::Cast;
     return false;
 }
 inline MapKind teamArena(MapKind selected,Mode requested) {
@@ -137,7 +169,7 @@ inline MapKind teamArena(MapKind selected,Mode requested) {
 }
 inline Mode mapMode(MapKind kind, Mode preferred) {
     if (supportsTeamMode(kind,preferred)) return preferred;
-    if (kind==MapKind::Factory) return preferred==Mode::Explore ? Mode::Explore : Mode::Sabotage;
+    if (kind==MapKind::Factory || kind==MapKind::Cast) return preferred==Mode::Explore ? Mode::Explore : Mode::Sabotage;
     if (kind==MapKind::Apartment) return Mode::Explore;
     return teamMode(preferred) ? Mode::FreeForAll : preferred;
 }
@@ -161,6 +193,13 @@ constexpr float gravity = 18.f;
 struct JumpPad {
     Point center, landing;
     float radius;
+};
+// A box that eliminates any body touching it, such as the room floor below a
+// tabletop stage. Mapwar's adjustment value: lethal regardless of health.
+struct Hazard {
+    static constexpr int lethalDamage=9999;
+    Point min, max;
+    int damage=lethalDamage;
 };
 constexpr double batteryRespawnSeconds=7.;
 constexpr float spawnProtectionSeconds=1.5f;
@@ -436,6 +475,7 @@ struct Elimination {
     bool headshot=false;
     int lifeKills=0;
     int victimWeapon=-1;
+    bool hazard=false; // Eliminated by touching a hazard, such as falling to the floor.
 };
 
 enum class BatteryPlace { Home, Carried, Dropped };
@@ -506,8 +546,15 @@ struct Round : Runner {
     bool meshFloor = false;
     MapKind mapKind = MapKind::City;
     bool nightWorkshop() const { return mapKind==MapKind::NightWorkshop; }
-    bool hasOutdoorSteps() const { return nightWorkshop() || mapKind==MapKind::OsakaExpo || mapKind==MapKind::Factory || mapKind==MapKind::FountainGarden; }
+    bool builderStage = false;
+    std::optional<Point> authoredScanner; // "scanner_spot" from a builder export.
+    struct AuthoredSpawn { Point feet; float yaw; };
+    std::array<std::vector<AuthoredSpawn>,2> authoredSpawns; // red, blue "authored_spawns" from a builder export
+    bool authoredShotFloors = false;
+    bool useShotFloorMesh() const { return (builderStage || authoredShotFloors) && !floor.bins.empty() && collision.active(); }
+    bool hasOutdoorSteps() const { return builderStage || nightWorkshop() || mapKind==MapKind::OsakaExpo || mapKind==MapKind::Factory || mapKind==MapKind::FountainGarden; }
     std::vector<JumpPad> jumpPads;
+    std::vector<Hazard> hazards;
     Point chartCenter() const { return mapKind==MapKind::ScanRoom ? Point{17,-27,0} : Point{}; }
     float chartExtent() const { return mapKind==MapKind::ScanRoom || nightWorkshop() ? 50.f : worldExtent(); }
     int killLimit = killLimits.front();
@@ -536,7 +583,8 @@ struct Round : Runner {
     std::array<MatchDetail,maxPlayers> matchDetails{};
     int lastElimination = 0;
     std::function<void(const Round&,const Elimination&)> onElimination;
-    void recordElimination(int serial,int killer,int victim,Weapon cause,bool headshot=false,int streak=0,int held=-1) {
+    void recordElimination(int serial,int killer,int victim,Weapon cause,bool headshot=false,int streak=0,int held=-1,
+                           bool hazard=false) {
         if (serial<=lastElimination) return;
         lastElimination=serial;
         if (battle() && killer!=victim && killer>=0 && killer<maxPlayers) {
@@ -546,7 +594,7 @@ struct Round : Runner {
             detail.bestStreak=std::max(detail.bestStreak,streak);
         }
         if (eliminations.size()>=32) eliminations.erase(eliminations.begin());
-        eliminations.push_back({serial,killer,victim,cause,Elimination::duration,headshot,streak,held});
+        eliminations.push_back({serial,killer,victim,cause,Elimination::duration,headshot,streak,held,hazard});
         if (onElimination && battle()) onElimination(*this,eliminations.back());
     }
     int nextProjectile = 0;
@@ -627,10 +675,19 @@ struct Round : Runner {
         int i = index(x, y);
         return i >= 0 && nav[i] != 0;
     }
+    bool inFallVolume(float x,float y,float bottom,float top) const {
+        return std::any_of(collision.builderVolumes.begin(),collision.builderVolumes.end(),[&](const auto& entry) {
+            const auto& v=entry.second;
+            return v.kind==VolumeKind::FallBox && touchesVolume(v,x,y,bottom,top,hitRadius);
+        });
+    }
     bool free(float x,float y) const {
-        return bodyFits(x,y,collision.active() ? floorZ(x,y) : 0.f,standingHeight);
+        const float z=collision.active() ? floorZ(x,y) : 0.f;
+        return bodyFits(x,y,z,standingHeight) && !inFallVolume(x,y,z,z+standingHeight);
     }
     float floorZ(float x, float y, float level=std::numeric_limits<float>::quiet_NaN()) const {
+        if (builderStage && std::isfinite(level))
+            return floor.height(x,y,-1000.f,level,level+WorldCollision::stepHeight);
         const float last=float(gridWidth-1);
         float fx = std::clamp((x+last)/2, 0.f, last), fy = std::clamp((last-y)/2, 0.f, last);
         int j = int(fx), i = int(fy);
@@ -790,7 +847,17 @@ struct Round : Runner {
         const float offset=battery.teams[id]==0 ? 1.f : -1.f;
         return roadSpawn(base.x+offset*(2.f+2.f*(member%3)),base.y+2.f*(1+member/3));
     }
+    const AuthoredSpawn* authoredSpawn(int seat) const {
+        const int side=seat>=0 && seat<maxPlayers ? battery.teams[seat] : -1;
+        if (side<0 || authoredSpawns[side].empty()) return nullptr;
+        return &authoredSpawns[side][teamSlot(seat)%authoredSpawns[side].size()];
+    }
+    float sabotageSeatYaw(int seat) const {
+        if (const auto* spawn=authoredSpawn(seat)) return spawn->yaw;
+        return sabotageYaw(battery.teams[seat]);
+    }
     Point sabotageSpawn(int seat) const {
+        if (const auto* spawn=authoredSpawn(seat)) return {spawn->feet.x,spawn->feet.y,spawn->feet.z+eyeHeight(0)};
         const int side=battery.teams[seat];
         const int rank=teamSlot(seat);
         if (nightWorkshop() || mapKind==MapKind::FountainGarden) return teamGateSpawn(side,rank);
@@ -817,12 +884,17 @@ struct Round : Runner {
             p->score=kills; p->respawns=deaths; p->shots=attempts; p->hits=landed;
             p->weapon=equipped; p->previousWeapon=previous;
             p->player=sabotageSpawn(id);
-            p->yaw=sabotageYaw(battery.teams[id]);
+            p->yaw=sabotageSeatYaw(id);
         }
     }
     Point scannerSpot() const {
+        if (authoredScanner) return *authoredScanner;
         if (mapKind==MapKind::FountainGarden) return {0,-3,2.7f};
-        return nightWorkshop() ? Point{0,5.5f,6.5f} : Point{0,0,4.8f};
+        if (nightWorkshop()) return {0,5.5f,6.5f};
+        if (!builderStage) return {0,0,4.8f};
+        // Builder stages without a placed antenna use the highest ground at the map centre.
+        const auto c=chartCenter();
+        return {c.x,c.y,floor.height(c.x,c.y,floorZ(c.x,c.y),1.e6f)};
     }
     bool scannerOnFloor() const {
         return mode==Mode::Sabotage && sabotage.playing() && sabotage.scanner==SabotageMatch::scannerAvailable;
@@ -946,7 +1018,7 @@ struct Round : Runner {
         feet.z-=eyeHeight(runner.crouch);
         // Sweep down from this level so furniture can catch an airborne drop.
         const float fall=std::min(0.f,floorZ(feet.x,feet.y,feet.z)-feet.z);
-        feet.z+=collision.active() ? collision.moveVertical(feet,.25f,.12f,fall,indoorAccess()) : fall;
+        feet.z+=collision.active() ? collision.moveVertical(feet,.25f,.12f,fall,indoorAccess(),false) : fall;
         return feet;
     }
     bool touchingItem(const Runner& runner,Point spot) const {
@@ -966,6 +1038,32 @@ struct Round : Runner {
                 it=pickups.erase(it);
             }
             else ++it;
+        }
+    }
+    // The body is a vertical capsule; a box it touches eliminates it at once,
+    // spawn protection included, and the feed records the fall, not a weapon.
+    static bool touchesHazard(const Runner& runner,const Hazard& box) {
+        const float feet=runner.player.z-eyeHeight(runner.crouch), top=feet+bodyHeight(runner.crouch);
+        const float nearX=std::clamp(runner.player.x,box.min.x,box.max.x), nearY=std::clamp(runner.player.y,box.min.y,box.max.y);
+        return feet<=box.max.z && top>=box.min.z &&
+               std::hypot(runner.player.x-nearX,runner.player.y-nearY)<=hitRadius;
+    }
+    void touchHazards(const Participants& players) {
+        if (hazards.empty() && collision.builderVolumes.empty()) return;
+        for (auto* runner:players) {
+            if (!runner || runner->waitingToRespawn()) continue;
+            for (const auto& box:hazards) {
+                if (!touchesHazard(*runner,box)) continue;
+                runner->protection=0;
+                hurt(*runner,runner,box.damage,players,runner->weapon,runner->player,nullptr,false,true);
+                break;
+            }
+            if (runner->waitingToRespawn()) continue;
+            const float feet=runner->player.z-eyeHeight(runner->crouch);
+            if (inFallVolume(runner->player.x,runner->player.y,feet,feet+bodyHeight(runner->crouch))) {
+                runner->protection=0;
+                hurt(*runner,runner,Hazard::lethalDamage,players,runner->weapon,runner->player,nullptr,false,true);
+            }
         }
     }
     void dropBattery(int seat,const Runner& runner) {
@@ -1007,6 +1105,11 @@ struct Round : Runner {
         resetForSpawn();
         player = roadSpawn(east,north);
         yaw = random()*2*pi;
+        if (mapKind==MapKind::Cast && !authoredSpawns[0].empty()) {
+            const auto& red=authoredSpawns[0].front();
+            player={red.feet.x,red.feet.y,red.feet.z+eyeHeight(0)};
+            yaw=red.yaw;
+        }
         elapsed = 0;
         seconds = battle() ? float(ffaSeconds) : 0.f;
         screen = Screen::Play;
@@ -1107,11 +1210,16 @@ struct Round : Runner {
         }
         // Check distant pellet contacts against cover. A miss only needs a short visual trace.
         const float limit = victim ? nearest : range;
+        const bool exactFloor=useShotFloorMesh();
         float distance = 0;
         Point end = eye;
         while (distance < limit) {
             const float next = std::min(limit,distance+1.f);
-            auto open = [&](Point p) { return clear(end,p) && p.z>=floorZ(p.x,p.y); };
+            // Authored stages have stacked decks and holes. The navigation
+            // height map still describes the old tabletop and is not solid.
+            auto open = [&](Point p) {
+                return clear(end,p) && (exactFloor ? !floor.intersectsSegment(end,p) : p.z>=floorZ(p.x,p.y));
+            };
             const Point p = along(eye,aim,next);
             if (!open(p)) {
                 float lo=distance, hi=next;
@@ -1196,7 +1304,7 @@ struct Round : Runner {
         return damage;
     }
     bool hurt(Runner& shooter,Runner* victim,int amount,const Participants& players,Weapon cause,
-              Point contact,const ToyProjectile* blast=nullptr,bool headshot=false) {
+              Point contact,const ToyProjectile* blast=nullptr,bool headshot=false,bool hazard=false) {
         if (!victim->canTakeDamage()) return false;
         const auto killer=std::find(players.begin(),players.end(),&shooter);
         const auto killed=std::find(players.begin(),players.end(),victim);
@@ -1226,7 +1334,8 @@ struct Round : Runner {
             if (mode==Mode::FreeForAll && shooter.score>=killLimit) screen=Screen::Result;
         }
         if (killer!=players.end() && killed!=players.end())
-            recordElimination(lastElimination+1,int(killer-players.begin()),int(killed-players.begin()),cause,headshot,streak,int(victim->weapon));
+            recordElimination(lastElimination+1,int(killer-players.begin()),int(killed-players.begin()),cause,headshot,streak,
+                              int(victim->weapon),hazard);
         const int victimId=int(killed-players.begin());
         if (teamMode(mode) && victimId<maxPlayers && battery.teams[victimId]>=0) {
             if (mode==Mode::CaptureBattery) dropBattery(victimId,*victim);
@@ -1245,7 +1354,7 @@ struct Round : Runner {
             victim->padMotion={};
             return true;
         }
-        const auto spawn=arenaSpawn(players);
+        const auto spawn=builderStage ? roadSpawn(mapStart.x,mapStart.y) : arenaSpawn(players);
         const int points = victim->score, hitsLanded = victim->hits, shotsTaken = victim->shots, deaths = victim->respawns;
         const Weapon equipped = victim->weapon;
         const auto lastEquipped = victim->previousWeapon;
@@ -1292,9 +1401,12 @@ struct Round : Runner {
     }
     Point bounceNormal(Point contact,Point direction) const {
         const Point beyond=along(contact,direction,.025f);
-        auto face=collision.contactNormal(along(contact,direction,-.012f),beyond);
+        const Point before=along(contact,direction,-.012f);
+        auto face=collision.contactNormal(before,beyond);
         if (dot(face,face)>.5f) return face;
-        if (beyond.z<floorZ(beyond.x,beyond.y)) {
+        const bool exactFloor=useShotFloorMesh();
+        if (exactFloor && floor.intersectsSegment(before,beyond,&face)) return face;
+        if (!exactFloor && beyond.z<floorZ(beyond.x,beyond.y)) {
             constexpr float h=.04f;
             Point n{floorZ(contact.x-h,contact.y)-floorZ(contact.x+h,contact.y),
                     floorZ(contact.x,contact.y-h)-floorZ(contact.x,contact.y+h),2*h};
@@ -1573,6 +1685,12 @@ struct Round : Runner {
         }
         const float side=float(route.scannerSide);
         const auto spot=scannerSpot();
+        // Builder maps have no hand-made approach; follow the walk graph to the antenna.
+        if (mapKind==MapKind::Cast) {
+            if (std::hypot(spot.x-bot.player.x,spot.y-bot.player.y)>2.f) followStreets(bot,route,spot,dt);
+            else walkTowards(bot,spot,dt);
+            return;
+        }
         auto feet=bot.player;
         feet.z-=eyeHeight(bot.crouch);
         if (std::abs(feet.z-spot.z)<.25f && collision.active()) {
@@ -1616,6 +1734,7 @@ struct Round : Runner {
         if (jumpPressed) jump();
         move(*this,dt,forward,right,sprint,crouchHeld,ascendHeld,scoped);
         advanceProjectiles(dt,players);
+        touchHazards(players);
         if (mode == Mode::Explore) return;
         collectPickups(players);
         if (mode==Mode::CaptureBattery) {
@@ -1862,7 +1981,8 @@ inline Point chaseEye(const Round& game,const Runner& subject,float viewYaw,Poin
         const Point p=along(subject.player,offset,i/20.f);
         if (p.z<game.floorZ(p.x,p.y,floorLevel)+.23f) break;
         if (game.collision.active()) {
-            if (!game.collision.fits(p.x,p.y,p.z-.06f,p.z+.06f,.06f,explore) || !game.collision.clearSegment(eye,p,explore)) break;
+            if (!game.collision.fits(p.x,p.y,p.z-.06f,p.z+.06f,.06f,explore,false) ||
+                !game.collision.clearSegment(eye,p,explore)) break;
         } else if (!game.free(p.x,p.y)) break;
         eye=p;
     }

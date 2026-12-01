@@ -1,0 +1,152 @@
+{
+  "name": "向かい合わせの事務机",
+  "playable_metres": [
+    50.0,
+    60.0
+  ],
+  "hazards": [
+    {
+      "min": [
+        -60.0,
+        -60.0,
+        -20.0
+      ],
+      "max": [
+        60.0,
+        60.0,
+        0.5
+      ],
+      "damage": 9999
+    }
+  ],
+  "jump_pads": [],
+  "stage": {
+    "id": "twin-desks",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -25.0,
+            -30.0
+          ],
+          [
+            25.0,
+            -30.0
+          ],
+          [
+            25.0,
+            0.0
+          ],
+          [
+            -25.0,
+            0.0
+          ]
+        ],
+        "z": 36.0
+      },
+      {
+        "polygon": [
+          [
+            -25.0,
+            0.0
+          ],
+          [
+            25.0,
+            0.0
+          ],
+          [
+            25.0,
+            30.0
+          ],
+          [
+            -25.0,
+            30.0
+          ]
+        ],
+        "z": 36.0
+      }
+    ],
+    "boundary": "fall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -25.0,
+            -30.0
+          ],
+          [
+            25.0,
+            -30.0
+          ],
+          [
+            25.0,
+            0.0
+          ],
+          [
+            -25.0,
+            0.0
+          ]
+        ],
+        "z": 36.0
+      },
+      {
+        "polygon": [
+          [
+            -25.0,
+            0.0
+          ],
+          [
+            25.0,
+            0.0
+          ],
+          [
+            25.0,
+            30.0
+          ],
+          [
+            -25.0,
+            30.0
+          ]
+        ],
+        "z": 36.0
+      }
+    ],
+    "grid_cells": 112,
+    "materials": {
+      "frame": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 10.0
+      },
+      "screen": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 10.0
+      },
+      "floor": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 25.0
+      },
+      "wall": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 25.0
+      },
+      "ceiling": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 50.0
+      },
+      "view": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 1.0
+      },
+      "curtain": {
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 10.0
+      },
+      "top@walk": {
+        "sheet": "Facades/Kannai_7.jpg",
+        "tile_m": 37.5
+      }
+    }
+  },
+  "lighting": "indoor_day",
+  "concept": "Tools/Art/Stages/Concepts/twin-desks.png"
+}

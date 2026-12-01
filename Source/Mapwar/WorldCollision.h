@@ -3,8 +3,11 @@
 #include "DistrictCollisionInput.h"
 #include "PulseTrail.h"
 #include "StreetRoutes.h"
+#include "BuilderVolumes.h"
 #include <cstdint>
 #include <limits>
+#include <map>
+#include <unordered_map>
 #include <vector>
 
 namespace district {
@@ -19,6 +22,8 @@ class WorldCollision {
     friend struct PreparedDistrict;
 public:
     struct Face { Point a,b,c; };
+    enum class EditorUse { Solid, PlayerOnly, PickOnly };
+    std::map<uint32_t,BuilderVolume> builderVolumes;
     std::vector<Face> faces;
     std::vector<uint8_t> blocked;
     std::vector<SurfaceUse> faceUse;
@@ -33,6 +38,7 @@ public:
         halfSize=width;
         binCount=int(std::ceil(2.f*width/binWidth));
         faces.clear(); bins.assign(binCount*binCount,{});
+        editorObjects.clear(); editorBins.clear(); builderVolumes.clear();
         faceUse.clear();
         indoorBins.assign(batchUse.empty() ? 0 : binCount*binCount,0);
         blocked=std::move(exclusions);
@@ -69,6 +75,69 @@ public:
         query(x-radius,y-radius,x+radius,y+radius,explore,[&](const Face& f){emit(f);return false;});
     }
 
+    // Static district faces/caches remain untouched. A bin entry groups a
+    // placed object's triangles so removal touches only that object's bins.
+    void setEditorObject(uint32_t id,std::vector<Face> geometry,EditorUse use=EditorUse::Solid) {
+        if (!id || !active()) return;
+        if (const auto old=editorObjects.find(id);old!=editorObjects.end()) {
+            for (const int cell:old->second.cells) {
+                auto bin=editorBins.find(cell);
+                bin->second.erase(id);
+                if (bin->second.empty()) editorBins.erase(bin);
+            }
+            editorObjects.erase(old);
+        }
+        if (geometry.empty()) return;
+        auto& object=editorObjects[id];
+        object.use=use;
+        object.faces=std::move(geometry);
+        for (uint32_t i=0;i<object.faces.size();++i) {
+            const auto& f=object.faces[i];
+            if (!validFace(f)) continue;
+            for (int y=bin(minY(f));y<=bin(maxY(f));++y)
+                for (int x=bin(minX(f));x<=bin(maxX(f));++x) {
+                    const int cell=y*binCount+x;
+                    auto& indices=editorBins[cell][id];
+                    if (indices.empty()) object.cells.push_back(cell);
+                    indices.push_back(i);
+                }
+        }
+    }
+    void setBuilderVolume(uint32_t id,const BuilderVolume& volume={}) {
+        builderVolumes.erase(id);
+        if (!validVolume(volume)) { setEditorObject(id,{}); return; }
+        builderVolumes.emplace(id,volume);
+        const auto ring=volumeRing(volume,float(halfSize));
+        const int count=volume.kind==VolumeKind::WallCylinder ? 32 : 4;
+        const float height=std::min(volume.size.z,4096.f);
+        const Point upper{volume.pos.x,volume.pos.y,volume.pos.z+height};
+        std::vector<Face> geometry;
+        geometry.reserve(count*4);
+        for (int i=0;i<count;++i) {
+            const auto a=ring[i],b=ring[(i+1)%count];
+            const Point A{a.x,a.y,upper.z},B{b.x,b.y,upper.z};
+            geometry.insert(geometry.end(),{{a,b,B},{a,B,A},{upper,A,B},{volume.pos,b,a}});
+        }
+        setEditorObject(id,std::move(geometry),volume.kind==VolumeKind::FallBox ? EditorUse::PickOnly : EditorUse::PlayerOnly);
+    }
+    template<class Emit>
+    void editorRayFaces(Point a,Point b,Emit emit) const {
+        const float x0=std::min(a.x,b.x),y0=std::min(a.y,b.y),x1=std::max(a.x,b.x),y1=std::max(a.y,b.y);
+        queryStatic(x0,y0,x1,y1,true,[&](const Face& f){emit(f,0);return false;});
+        queryEditor(x0,y0,x1,y1,[&](const Face& f,uint32_t id){emit(f,id);return false;});
+    }
+    static float segmentFraction(const Face& f,Point a,Point b) {
+        const Point d=difference(b,a),e=difference(f.b,f.a),g=difference(f.c,f.a);
+        const Point h=cross(d,g);
+        const double det=dot(e,h);
+        if (std::abs(det)<1.e-9) return -1.f;
+        const Point start=difference(a,f.a),s=cross(start,e);
+        const double u=dot(start,h)/det,v=dot(d,s)/det;
+        if (u<0 || v<0 || u+v>1) return -1.f;
+        const double t=dot(g,s)/det;
+        return t>=0 && t<=1 ? float(t) : -1.f;
+    }
+
     bool nearIndoor(float x,float y,float reach) const {
         if (indoorBins.empty()) return false;
         for (int row=bin(y-reach);row<=bin(y+reach);++row)
@@ -92,7 +161,7 @@ public:
         if (street<=feet+.02f || !nearIndoor(x,y,0)) return street;
         float support=-std::numeric_limits<float>::infinity();
         bool cover=false;
-        query(x,y,x,y,true,[&](const Face& f) {
+        queryStatic(x,y,x,y,true,[&](const Face& f) {
             if (faceUse[&f-faces.data()]!=SurfaceUse::Indoor) return false;
             const Point n=cross(difference(f.b,f.a),difference(f.c,f.a));
             if (std::abs(n.z)<.7f*std::hypot(n.x,n.y) || std::abs(n.z)<1.e-7f) return false;
@@ -108,11 +177,13 @@ public:
         return cover && std::isfinite(support) ? std::min(street,support) : street;
     }
 
-    bool fits(float x,float y,float bottom,float top,float radius,bool explore=false) const {
+    bool fits(float x,float y,float bottom,float top,float radius,bool explore=false,bool forPlayer=true) const {
         if (std::max(std::abs(x),std::abs(y))+radius>halfSize) return false;
+        if (forPlayer) for (const auto& [id,v]:builderVolumes)
+            if (v.kind!=VolumeKind::FallBox && touchesVolume(v,x,y,bottom+skin,top-skin,0)) return false;
         const float rr=radius*radius;
         if (bottom<=waterCeiling && water(x-radius,y-radius,x+radius,y+radius,[&](const Polygon& p){return touches(p,x,y,rr);})) return false;
-        return !overlapsFaces(x,y,bottom+skin,top-skin,radius,explore);
+        return !overlapsFaces(x,y,bottom+skin,top-skin,radius,explore,forPlayer);
     }
 
     // Sweep the complete disk along its path, then project remaining movement along the contact plane.
@@ -165,13 +236,13 @@ public:
     }
 
     // Sweep just the leading circular cap. This also handles roofs, lintels and standing up under a beam.
-    float moveVertical(Point feet,float height,float radius,float dz,bool explore=false) const {
+    float moveVertical(Point feet,float height,float radius,float dz,bool explore=false,bool forPlayer=true) const {
         if (dz==0) return 0;
         const float cap=dz<0 ? feet.z : feet.z+height;
         const auto obstructed=[&](float travel) {
             const float end=cap+travel;
-            return travel<0 ? overlapsFaces(feet.x,feet.y,end+skin,cap+skin,radius,explore) :
-                              overlapsFaces(feet.x,feet.y,cap-skin,end-skin,radius,explore);
+            return travel<0 ? overlapsFaces(feet.x,feet.y,end+skin,cap+skin,radius,explore,forPlayer) :
+                              overlapsFaces(feet.x,feet.y,cap-skin,end-skin,radius,explore,forPlayer);
         };
         if (!obstructed(dz)) return dz;
         float lo=0,hi=1;
@@ -192,7 +263,7 @@ public:
             if (length<1.e-6f) return false;
             normal=along({},normal,(dot(normal,difference(b,a))>0 ? -1.f : 1.f)/length);
             return true;
-        });
+        },false);
         return normal;
     }
     bool clearSegment(Point a,Point b,bool explore=false) const {
@@ -204,7 +275,7 @@ public:
         for (int i=1;i<=steps;++i) {
             const Point q=along(a,d,float(i)/steps);
             if (query(std::min(p.x,q.x),std::min(p.y,q.y),std::max(p.x,q.x),std::max(p.y,q.y),explore,
-                      [&](const Face& f) { return intersectsSegment(f,p,q); })) return false;
+                      [&](const Face& f) { return intersectsSegment(f,p,q); },false)) return false;
             p=q;
         }
         return true;
@@ -216,6 +287,9 @@ private:
     static constexpr float binWidth=5.f;
     std::vector<std::vector<uint32_t>> bins;
     std::vector<uint8_t> indoorBins;
+    struct EditorObject { std::vector<Face> faces; std::vector<int> cells; EditorUse use=EditorUse::Solid; };
+    std::unordered_map<uint32_t,EditorObject> editorObjects;
+    std::unordered_map<int,std::map<uint32_t,std::vector<uint32_t>>> editorBins;
     struct Polygon { std::array<Point,8> v; int count=0; };
     struct Hit {
         float t=1,nx=0,ny=0;
@@ -230,11 +304,14 @@ private:
     static float minY(const Face& f) { return std::min({f.a.y,f.b.y,f.c.y}); }
     static float maxX(const Face& f) { return std::max({f.a.x,f.b.x,f.c.x}); }
     static float maxY(const Face& f) { return std::max({f.a.y,f.b.y,f.c.y}); }
-    void add(Face f,SurfaceUse use=SurfaceUse::Always) {
+    bool validFace(const Face& f) const {
         if (!std::isfinite(f.a.x+f.a.y+f.a.z+f.b.x+f.b.y+f.b.z+f.c.x+f.c.y+f.c.z) ||
-            minX(f)>halfSize || maxX(f)<-halfSize || minY(f)>halfSize || maxY(f)<-halfSize) return;
+            minX(f)>halfSize || maxX(f)<-halfSize || minY(f)>halfSize || maxY(f)<-halfSize) return false;
         const Point n=cross(difference(f.b,f.a),difference(f.c,f.a));
-        if (dot(n,n)<1.e-16f) return;
+        return dot(n,n)>=1.e-16f;
+    }
+    void add(Face f,SurfaceUse use=SurfaceUse::Always) {
+        if (!validFace(f)) return;
         const uint32_t id=uint32_t(faces.size());
         faces.push_back(f);
         if (!indoorBins.empty()) faceUse.push_back(use);
@@ -245,7 +322,7 @@ private:
             }
     }
     template<class Visit>
-    bool query(float x0,float y0,float x1,float y1,bool explore,Visit visit) const {
+    bool queryStatic(float x0,float y0,float x1,float y1,bool explore,Visit&& visit) const {
         if (!active()) return false;
         const int left=bin(x0), bottom=bin(y0), right=bin(x1),top=bin(y1);
         for (int y=bottom;y<=top;++y) for (int x=left;x<=right;++x) {
@@ -260,6 +337,34 @@ private:
             }
         }
         return false;
+    }
+    template<class Visit>
+    bool queryEditor(float x0,float y0,float x1,float y1,Visit&& visit) const {
+        if (editorBins.empty()) return false;
+        const int left=bin(x0),bottom=bin(y0),right=bin(x1),top=bin(y1);
+        for (int y=bottom;y<=top;++y) for (int x=left;x<=right;++x) {
+            const auto bucket=editorBins.find(y*binCount+x);
+            if (bucket==editorBins.end()) continue;
+            for (const auto& [id,indices]:bucket->second) {
+                const auto& geometry=editorObjects.at(id).faces;
+                for (const uint32_t index:indices) {
+                    const auto& f=geometry[index];
+                    const float fx=minX(f),fy=minY(f);
+                    if (x!=std::max(left,bin(fx)) || y!=std::max(bottom,bin(fy)) ||
+                        fx>x1 || fy>y1 || maxX(f)<x0 || maxY(f)<y0) continue;
+                    if (visit(f,id)) return true;
+                }
+            }
+        }
+        return false;
+    }
+    template<class Visit>
+    bool query(float x0,float y0,float x1,float y1,bool explore,Visit&& visit,bool forPlayer=true) const {
+        return queryStatic(x0,y0,x1,y1,explore,visit) ||
+            queryEditor(x0,y0,x1,y1,[&](const Face& f,uint32_t id) {
+                const auto kind=editorObjects.at(id).use;
+                return (kind==EditorUse::Solid || (forPlayer && kind==EditorUse::PlayerOnly)) && visit(f);
+            });
     }
     template<class Visit>
     bool water(float x0,float y0,float x1,float y1,Visit visit) const {
@@ -310,8 +415,8 @@ private:
         }
         return std::abs(twiceArea)>1.e-9f && !(positive&&negative);
     }
-    bool overlapsFaces(float x,float y,float bottom,float top,float r,bool explore) const {
-        return query(x-r,y-r,x+r,y+r,explore,[&](const Face& f){return touches(slice(f,bottom,top),x,y,r*r);});
+    bool overlapsFaces(float x,float y,float bottom,float top,float r,bool explore,bool forPlayer=true) const {
+        return query(x-r,y-r,x+r,y+r,explore,[&](const Face& f){return touches(slice(f,bottom,top),x,y,r*r);},forPlayer);
     }
     static void sweepPolygon(const Polygon& p,float x,float y,float dx,float dy,float radius,Hit& hit) {
         const float speed2=dx*dx+dy*dy;
@@ -340,15 +445,7 @@ private:
         }
     }
     static bool intersectsSegment(const Face& f,Point a,Point b) {
-        const Point d=difference(b,a),e=difference(f.b,f.a),g=difference(f.c,f.a);
-        const Point h=cross(d,g);
-        const double det=dot(e,h);
-        if (std::abs(det)<1.e-9) return false;
-        const Point start=difference(a,f.a),s=cross(start,e);
-        const double u=dot(start,h)/det,v=dot(d,s)/det;
-        if (u<0 || v<0 || u+v>1) return false;
-        const double t=dot(g,s)/det;
-        return t>=0 && t<=1;
+        return segmentFraction(f,a,b)>=0;
     }
 };
 }

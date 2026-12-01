@@ -1,0 +1,150 @@
+{
+  "name": "八角形の台の街",
+  "playable_metres": [
+    88.0,
+    88.0
+  ],
+  "hazards": [
+    {
+      "min": [
+        -90.0,
+        -75.0,
+        -20.0
+      ],
+      "max": [
+        90.0,
+        75.0,
+        0.5
+      ],
+      "damage": 9999
+    }
+  ],
+  "jump_pads": [],
+  "stage": {
+    "id": "octagon-town",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            44.0,
+            18.225
+          ],
+          [
+            18.225,
+            44.0
+          ],
+          [
+            -18.225,
+            44.0
+          ],
+          [
+            -44.0,
+            18.225
+          ],
+          [
+            -44.0,
+            -18.225
+          ],
+          [
+            -18.225,
+            -44.0
+          ],
+          [
+            18.225,
+            -44.0
+          ],
+          [
+            44.0,
+            -18.225
+          ]
+        ],
+        "z": 37.5
+      }
+    ],
+    "boundary": "fall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            44.0,
+            18.225
+          ],
+          [
+            18.225,
+            44.0
+          ],
+          [
+            -18.225,
+            44.0
+          ],
+          [
+            -44.0,
+            18.225
+          ],
+          [
+            -44.0,
+            -18.225
+          ],
+          [
+            -18.225,
+            -44.0
+          ],
+          [
+            18.225,
+            -44.0
+          ],
+          [
+            44.0,
+            -18.225
+          ]
+        ],
+        "z": 37.5
+      }
+    ],
+    "grid_cells": 127,
+    "materials": {
+      "floor": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 25.0
+      },
+      "wall": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 25.0
+      },
+      "ceiling": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 50.0
+      },
+      "view": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 1.0
+      },
+      "frame": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 25.0
+      },
+      "curtain": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 10.0
+      },
+      "plaza": {
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 10.0
+      },
+      "road": {
+        "sheet": "Facades/Kannai_7.jpg",
+        "tile_m": 8.0
+      },
+      "base": {
+        "sheet": "Facades/Kannai_8.jpg",
+        "tile_m": 10.0
+      },
+      "plaza@walk": {
+        "sheet": "Facades/Kannai_9.jpg",
+        "tile_m": 10.0
+      }
+    }
+  },
+  "lighting": "indoor_day",
+  "concept": "Tools/Art/Stages/Concepts/octagon-town.png"
+}

@@ -1,0 +1,451 @@
+{
+  "ceiling_interior": {
+    "name": "Ceiling Interior",
+    "use": "room ceiling",
+    "page": "https://polyhaven.com/a/ceiling_interior",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2000,
+      2000
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/ceiling_interior/ceiling_interior_diff_2k.jpg",
+        "md5": "09f18b5a9476a96302fd56bf84951caa"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/ceiling_interior/ceiling_interior_ao_2k.jpg",
+        "md5": "153f7e3e7e9e74e4128c517e169ebaca"
+      }
+    }
+  },
+  "clay_roof_tiles_02": {
+    "name": "Clay Roof Tiles 02",
+    "use": "garden house roof",
+    "page": "https://polyhaven.com/a/clay_roof_tiles_02",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2500,
+      2500
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_roof_tiles_02/clay_roof_tiles_02_diff_2k.jpg",
+        "md5": "0a1350644116c58a19908b22f569bf8e"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_roof_tiles_02/clay_roof_tiles_02_ao_2k.jpg",
+        "md5": "6bd28d56dca279ccb5ab10583b6ad871"
+      }
+    }
+  },
+  "concrete_tiles": {
+    "name": "Concrete Tiles",
+    "use": "factory yard floor",
+    "page": "https://polyhaven.com/a/concrete_tiles",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      1850.0001430511475,
+      1850.0001430511475
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_tiles/concrete_tiles_diff_2k.jpg",
+        "md5": "ffb65dcb9b2d93bd41841f9e71409882"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_tiles/concrete_tiles_ao_2k.jpg",
+        "md5": "226572e4cc7727cfbda545b3558c10c8"
+      }
+    }
+  },
+  "corrugated_iron_02": {
+    "name": "Corrugated Iron 02",
+    "use": "factory warehouse roofs",
+    "page": "https://polyhaven.com/a/corrugated_iron_02",
+    "authors": [
+      "Jenelle van Heerden",
+      "Sergej Majboroda"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2700.000047683716,
+      2700.000047683716
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron_02/corrugated_iron_02_diff_2k.jpg",
+        "md5": "88f0ec0310e41f408dd0092c8c53db58"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron_02/corrugated_iron_02_ao_2k.jpg",
+        "md5": "4346d515795bb5a978a672de9e06c56b"
+      }
+    }
+  },
+  "fabric_pattern_07": {
+    "name": "Fabric Pattern 07",
+    "use": "rug under the workbench",
+    "page": "https://polyhaven.com/a/fabric_pattern_07",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      400.0000059604645,
+      400.00003576278687
+    ],
+    "files": {
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_pattern_07/fabric_pattern_07_ao_2k.jpg",
+        "md5": "7071081df93a0aec8f79f510473f210e"
+      },
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_pattern_07/fabric_pattern_07_col_1_2k.jpg",
+        "md5": "ad5b3f69e889a6890d6413ea1568ff25"
+      }
+    }
+  },
+  "laminate_floor_02": {
+    "name": "Laminate Floor 02",
+    "use": "room floor",
+    "page": "https://polyhaven.com/a/laminate_floor_02",
+    "authors": [
+      "Charlotte Baglioni",
+      "Dario Barresi"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      1699.9999284744263,
+      1700.0000476837158
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/laminate_floor_02/laminate_floor_02_diff_2k.jpg",
+        "md5": "e106d121c9abb78f80e72cb5bd003295"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/laminate_floor_02/laminate_floor_02_ao_2k.jpg",
+        "md5": "0d3d97745fa659cce852caf5e3a3046b"
+      }
+    }
+  },
+  "leafy_grass": {
+    "name": "Leafy Grass",
+    "use": "garden, pool and town lawns",
+    "page": "https://polyhaven.com/a/leafy_grass",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2000,
+      2000
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_diff_2k.jpg",
+        "md5": "8014f4dace676a62ed71b3dd76119dae"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_ao_2k.jpg",
+        "md5": "f25065162a26693b29a10587582df688"
+      }
+    }
+  },
+  "marble_01": {
+    "name": "Marble 01",
+    "use": "kitchen counter and vanity tops",
+    "page": "https://polyhaven.com/a/marble_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      1500,
+      1500
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/marble_01/marble_01_diff_2k.jpg",
+        "md5": "4eeefea16242cecb3b429ac0c8f88740"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/marble_01/marble_01_ao_2k.jpg",
+        "md5": "1de878f3c292637e3a101d81bfbfca69"
+      }
+    }
+  },
+  "painted_metal_shutter": {
+    "name": "Painted Metal Shutter",
+    "use": "garage shutter",
+    "page": "https://polyhaven.com/a/painted_metal_shutter",
+    "authors": [
+      "Charlotte Baglioni",
+      "Dario Barresi",
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2000,
+      2000
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_metal_shutter/painted_metal_shutter_diff_2k.jpg",
+        "md5": "71f3093741ac82b1e4ab10fd25bc367d"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_metal_shutter/painted_metal_shutter_ao_2k.jpg",
+        "md5": "050c25bff15c8ac90202a643f627ce4a"
+      }
+    }
+  },
+  "patio_tiles": {
+    "name": "Patio Tiles",
+    "use": "model town plaza",
+    "page": "https://polyhaven.com/a/patio_tiles",
+    "authors": [
+      "Dario Barresi"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2150.0000953674316,
+      2150.0000953674316
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/patio_tiles/patio_tiles_diff_2k.jpg",
+        "md5": "13aaae89b0a53d2751d83aafe88fa013"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/patio_tiles/patio_tiles_ao_2k.jpg",
+        "md5": "d132cc3daf3b9c6e1f4ab1331ab768d3"
+      }
+    }
+  },
+  "plywood": {
+    "name": "Plywood",
+    "use": "workbench apron and legs",
+    "page": "https://polyhaven.com/a/plywood",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      499.999940395355,
+      499.999940395355
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plywood/plywood_diff_2k.jpg",
+        "md5": "ce20176e90b0984ca7dec366832e8198"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plywood/plywood_ao_2k.jpg",
+        "md5": "bc42a0dc48b9c427d119629da4c3514b"
+      }
+    }
+  },
+  "red_brick_03": {
+    "name": "Red Brick 03",
+    "use": "factory yard walls",
+    "page": "https://polyhaven.com/a/red_brick_03",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      1000,
+      1000
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_brick_03/red_brick_03_diff_2k.jpg",
+        "md5": "df521ebe6c4eb72c3329832acfecd95d"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_brick_03/red_brick_03_ao_2k.jpg",
+        "md5": "536a233c6f3ae264efc567c96c1a417c"
+      }
+    }
+  },
+  "rounded_square_tiled_wall": {
+    "name": "Rounded Square Tiled Wall",
+    "use": "bathroom wall tiles",
+    "page": "https://polyhaven.com/a/rounded_square_tiled_wall",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2000,
+      2000
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rounded_square_tiled_wall/rounded_square_tiled_wall_diff_2k.jpg",
+        "md5": "37971e1cee662345035bd3a1eebea155"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rounded_square_tiled_wall/rounded_square_tiled_wall_ao_2k.jpg",
+        "md5": "dbb83c46318114100fd3336c7d0bfd6e"
+      }
+    }
+  },
+  "smooth_concrete_floor": {
+    "name": "Smooth Concrete Floor",
+    "use": "garage floor",
+    "page": "https://polyhaven.com/a/smooth_concrete_floor",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2000,
+      2000
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/smooth_concrete_floor/smooth_concrete_floor_diff_2k.jpg",
+        "md5": "3b9f88588c6fec0110f7e112163a8986"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/smooth_concrete_floor/smooth_concrete_floor_ao_2k.jpg",
+        "md5": "9a83243e0833a396a4375becf8dc1415"
+      }
+    }
+  },
+  "square_tiled_wall": {
+    "name": "Square Tiled Wall",
+    "use": "kitchen backsplash",
+    "page": "https://polyhaven.com/a/square_tiled_wall",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      2000,
+      2000
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/square_tiled_wall/square_tiled_wall_diff_2k.jpg",
+        "md5": "ebb7602946d9e2013e7d70c61db857d6"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/square_tiled_wall/square_tiled_wall_ao_2k.jpg",
+        "md5": "a81c5216630028d3f812c9641e56a33c"
+      }
+    }
+  },
+  "suburban_garden": {
+    "name": "Suburban Garden",
+    "use": "workbench room window",
+    "page": "https://polyhaven.com/a/suburban_garden",
+    "authors": [
+      "Dimitrios Savva",
+      "Jarod Guest"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": null,
+    "files": {
+      "view.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/suburban_garden.jpg",
+        "md5": "1b8142e1ee693a707ddec5a165da686a"
+      }
+    }
+  },
+  "white_plaster_02": {
+    "name": "White Plaster 02",
+    "use": "room walls",
+    "page": "https://polyhaven.com/a/white_plaster_02",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      1000,
+      1000
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_plaster_02/white_plaster_02_diff_2k.jpg",
+        "md5": "35f9c96c16aa0d934da7884b232f6d07"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_plaster_02/white_plaster_02_ao_2k.jpg",
+        "md5": "c16d5e5f3ac0b894cbbe33f02654d11f"
+      }
+    }
+  },
+  "wood_table_001": {
+    "name": "Wood Table 001",
+    "use": "workbench top",
+    "page": "https://polyhaven.com/a/wood_table_001",
+    "authors": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved": "2026-11-30",
+    "real_size_mm": [
+      1500,
+      1500.0001192092896
+    ],
+    "files": {
+      "diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_001/wood_table_001_diff_2k.jpg",
+        "md5": "a36483628b915dabf82961ab2a62a85c"
+      },
+      "ao.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_001/wood_table_001_ao_2k.jpg",
+        "md5": "81d5ec907b151953918094816e1833fa"
+      }
+    }
+  }
+}

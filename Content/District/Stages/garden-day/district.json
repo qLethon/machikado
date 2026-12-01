@@ -1,0 +1,80 @@
+{
+  "name": "庭の芝生",
+  "playable_metres": [
+    100.0,
+    70.0
+  ],
+  "hazards": [],
+  "jump_pads": [],
+  "stage": {
+    "id": "garden-day",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -50.0,
+            -35.0
+          ],
+          [
+            50.0,
+            -35.0
+          ],
+          [
+            50.0,
+            35.0
+          ],
+          [
+            -50.0,
+            35.0
+          ]
+        ],
+        "z": 0.0
+      }
+    ],
+    "boundary": "wall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -50.0,
+            -35.0
+          ],
+          [
+            50.0,
+            -35.0
+          ],
+          [
+            50.0,
+            35.0
+          ],
+          [
+            -50.0,
+            35.0
+          ]
+        ],
+        "z": 0.0
+      }
+    ],
+    "grid_cells": 112,
+    "materials": {
+      "brick": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 15.0
+      },
+      "soil": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 10.0
+      },
+      "hedge": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 8.0
+      },
+      "lawn@walk": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 20.0
+      }
+    }
+  },
+  "lighting": "outdoor_day",
+  "concept": "Tools/Art/Stages/Concepts/garden-day.png"
+}

@@ -21,6 +21,7 @@
 class ACameraActor;
 class ADistrictSky;
 class AMapwarRunner;
+namespace mapbuilder::editor { class FMapwarBuilder; }
 class UProceduralMeshComponent;
 class SPinSearchWidget;
 class SEditableTextBox;
@@ -86,6 +87,7 @@ class AMapwarController : public APlayerController {
     };
     std::array<TFuture<FCharacterData>,playable::characters.size()> CharacterJobs;
     friend class AMapwarHUD;
+    friend class mapbuilder::editor::FMapwarBuilder;
     friend class FCheckStartMenu;
     friend class FMeasureRoomFrames;
     friend class FMeasureSoloFrames;
@@ -112,6 +114,8 @@ class AMapwarController : public APlayerController {
     friend class FCheckOsakaExpo;
     friend class FCheckApartment;
     friend class FCheckSabotageFactory;
+    friend class FReviewScanMarks;
+    friend class FReviewCastMap;
     friend class FCheckFountainGarden;
     friend class FMeasureGardenWater;
     friend class FMapwarBatteryTest;
@@ -262,7 +266,8 @@ class AMapwarController : public APlayerController {
     TArray<FPlayedNoxVoice> PlayedNoxVoice;
 #endif
     bool BuildScene();
-    bool InstallDistrict(const FString& Folder);
+    bool InstallDistrict(const FString& Folder,bool BuilderStage=false);
+    TSharedPtr<mapbuilder::editor::FMapwarBuilder> Builder;
     void PublishDistrictSelection();
     void OpenPin();
     void BeginPinDistrict(double Lat,double Lon,const pinmap::SavedMap* Saved=nullptr,bool GenerateFresh=false);
@@ -345,8 +350,13 @@ class AMapwarHUD : public AHUD {
     static void DrawMatchResult(const FMatchResult& Result,const menu::Canvas& UI);
   private:
     friend class FExerciseWeaponReticles;
+    friend class FReviewScanMarks;
     void DrawGameHUD(AMapwarController* PC);
     void DrawPlayerMarkers(AMapwarController* PC,float Scale);
+    // Sabotage antenna: floating item badge, the claim's closing diamonds and periodic enemy marks.
+    void DrawScanMarks(AMapwarController* PC,float Scale);
+    double ScanStartedAt=-1;
+    float ScanSince=-1;
     double FrameSampleStart=0;
     int FramesInSample=0;
     FString FrameRateText;

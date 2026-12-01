@@ -1,0 +1,102 @@
+{
+  "name": "ガレージの作業台",
+  "playable_metres": [
+    90.0,
+    30.0
+  ],
+  "hazards": [
+    {
+      "min": [
+        -80.0,
+        -50.0,
+        -20.0
+      ],
+      "max": [
+        80.0,
+        50.0,
+        0.5
+      ],
+      "damage": 9999
+    }
+  ],
+  "jump_pads": [],
+  "stage": {
+    "id": "garage",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -45.0,
+            20.0
+          ],
+          [
+            45.0,
+            20.0
+          ],
+          [
+            45.0,
+            50.0
+          ],
+          [
+            -45.0,
+            50.0
+          ]
+        ],
+        "z": 45.0
+      }
+    ],
+    "boundary": "fall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -45.0,
+            20.0
+          ],
+          [
+            45.0,
+            20.0
+          ],
+          [
+            45.0,
+            50.0
+          ],
+          [
+            -45.0,
+            50.0
+          ]
+        ],
+        "z": 45.0
+      }
+    ],
+    "grid_cells": 82,
+    "materials": {
+      "floor": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 50.0
+      },
+      "wall": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 25.0
+      },
+      "ceiling": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 50.0
+      },
+      "frame": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 25.0
+      },
+      "pegboard": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 1.0
+      },
+      "top@walk": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 12.5
+      }
+    }
+  },
+  "lighting": "indoor_day",
+  "concept": "Tools/Art/Stages/Concepts/garage.png"
+}

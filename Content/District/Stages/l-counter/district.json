@@ -1,0 +1,142 @@
+{
+  "name": "コの字キッチン",
+  "playable_metres": [
+    120.0,
+    60.0
+  ],
+  "hazards": [
+    {
+      "min": [
+        -60.0,
+        -45.0,
+        -20.0
+      ],
+      "max": [
+        60.0,
+        45.0,
+        0.5
+      ],
+      "damage": 9999
+    }
+  ],
+  "jump_pads": [],
+  "stage": {
+    "id": "l-counter",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -60.0,
+            -15.0
+          ],
+          [
+            -30.0,
+            -15.0
+          ],
+          [
+            -30.0,
+            15.0
+          ],
+          [
+            30.0,
+            15.0
+          ],
+          [
+            30.0,
+            -15.0
+          ],
+          [
+            60.0,
+            -15.0
+          ],
+          [
+            60.0,
+            45.0
+          ],
+          [
+            -60.0,
+            45.0
+          ]
+        ],
+        "z": 45.0
+      }
+    ],
+    "boundary": "fall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -60.0,
+            -15.0
+          ],
+          [
+            -30.0,
+            -15.0
+          ],
+          [
+            -30.0,
+            15.0
+          ],
+          [
+            30.0,
+            15.0
+          ],
+          [
+            30.0,
+            -15.0
+          ],
+          [
+            60.0,
+            -15.0
+          ],
+          [
+            60.0,
+            45.0
+          ],
+          [
+            -60.0,
+            45.0
+          ]
+        ],
+        "z": 45.0
+      }
+    ],
+    "grid_cells": 97,
+    "materials": {
+      "floor": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 30.0
+      },
+      "wall": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 25.0
+      },
+      "ceiling": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 50.0
+      },
+      "view": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 1.0
+      },
+      "frame": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 25.0
+      },
+      "counter": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 25.0
+      },
+      "cabinet": {
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 10.0
+      },
+      "counter@walk": {
+        "sheet": "Facades/Kannai_7.jpg",
+        "tile_m": 25.0
+      }
+    }
+  },
+  "lighting": "indoor_day",
+  "concept": "Tools/Art/Stages/Concepts/l-counter.png"
+}

@@ -295,7 +295,7 @@ void FMapwarRoom::Spawn(int Id, district::Round& Map) {
     if (Map.mode==district::Mode::Sabotage) {
         Map.battery.join(Id);
         R.Sim.player=Map.sabotageSpawn(Id);
-        R.Sim.yaw=Map.sabotageYaw(Map.battery.teams[Id]);
+        R.Sim.yaw=Map.sabotageSeatYaw(Id);
         // Joining an active match reserves a place in the next round.
         if (Stage==ERoomStage::Playing) R.Sim.health=0;
         return;
@@ -863,7 +863,7 @@ void FMapwarRoom::Snapshot(district::Round& Game, bool NewSeat, bool Periodic) {
         pose+=FString::Printf(TEXT(" %d %d %d %d"),Pair.Key,V.respawns,bits,90+FMath::RoundToInt(FMath::RadiansToDegrees(V.pitch)));
         seatRows += FString::Printf(TEXT(" %d %.3f %.3f %.3f %.4f %d %d %.3f %d %d %d %d %.3f"), Pair.Key, V.player.x,
             V.player.y,V.player.z,V.yaw,V.hits,V.shots,V.crouch,V.respawns,V.health,V.score,int(V.weapon),V.protection);
-        if (batteryRound) seatRows+=FString::Printf(TEXT(" %d %d"),V.deathCameraSeat+1,FMath::CeilToInt(V.respawnRemaining*10));
+        if (batteryRound) seatRows+=FString::Printf(TEXT(" %d %d"),V.deathCameraSeat+1,int(FMath::CeilToInt(V.respawnRemaining*10)));
         if (sabotageRound) seatRows+=FString::Printf(TEXT(" %d"),V.deathCameraSeat+1);
     }
     // Repeating the same ten seats at 20 Hz queues seconds of stale data ahead of hit events on a relay.
@@ -948,8 +948,9 @@ void FMapwarRoom::Snapshot(district::Round& Game, bool NewSeat, bool Periodic) {
         const FString Event=FString::Printf(TEXT("K %d %d %d %d %d %d %d"),RoundId,E.serial,E.killer,E.victim,
             int(E.weapon),int(E.headshot),E.lifeKills);
         for (const auto& Pair : Runners) if (Pair.Key!=0) {
-            // Named peers understand the held weapon. Older peers keep the original kill feed.
-            Send(Pair.Key,SeatNames[Pair.Key].empty() || E.victimWeapon<0 ? Event : Event+FString::Printf(TEXT(" %d"),E.victimWeapon));
+            // Named peers understand the held weapon and a trailing hazard flag. Older peers keep the original kill feed.
+            if (SeatNames[Pair.Key].empty() || E.victimWeapon<0) Send(Pair.Key,Event);
+            else Send(Pair.Key,Event+FString::Printf(TEXT(" %d"),E.victimWeapon)+(E.hazard ? TEXT(" 1") : TEXT("")));
         }
         SentElimination=E.serial;
     }
@@ -1469,15 +1470,17 @@ void FMapwarRoom::Line(const FString& Message, district::Round& Game) {
                     Integer(W[3],move,SentMove) && move>0 && Integer(W[4],shots,MAX_int32) && Integer(W[5],hits,MAX_int32)) {
                     Game.shots=FMath::Max(Game.shots,shots); Game.hits=FMath::Max(Game.hits,hits);
                 }
-            } else if (W[0]==TEXT("K") && (W.Num()==6 || W.Num()==8 || W.Num()==9) && (Stage==ERoomStage::Playing || Stage==ERoomStage::Results)) {
-                int Round,Serial,Killer,Victim,Slot,Head=0,Streak=0,Held=-1;
+            } else if (W[0]==TEXT("K") && (W.Num()==6 || W.Num()==8 || W.Num()==9 || W.Num()==10) &&
+                       (Stage==ERoomStage::Playing || Stage==ERoomStage::Results)) {
+                int Round,Serial,Killer,Victim,Slot,Head=0,Streak=0,Held=-1,Hazard=0;
                 if (Integer(W[1],Round,MAX_int32) && Round==RoundId && Integer(W[2],Serial,MAX_int32) &&
                     Integer(W[3],Killer,LastSeat) && Integer(W[4],Victim,LastSeat) &&
                     Integer(W[5],Slot,int(district::weapons.size())-1) &&
                     (W.Num()==6 || (Integer(W[6],Head,1) && Integer(W[7],Streak,MAX_int32))) &&
-                    (W.Num()!=9 || Integer(W[8],Held,int(district::weapons.size())-1)) &&
-                    (Killer!=Victim || district::isLauncher(static_cast<district::Weapon>(Slot))))
-                    Game.recordElimination(Serial,Killer,Victim,static_cast<district::Weapon>(Slot),Head!=0,Streak,Held);
+                    (W.Num()<9 || Integer(W[8],Held,int(district::weapons.size())-1)) &&
+                    (W.Num()!=10 || Integer(W[9],Hazard,1)) &&
+                    (Killer!=Victim || Hazard || district::isLauncher(static_cast<district::Weapon>(Slot))))
+                    Game.recordElimination(Serial,Killer,Victim,static_cast<district::Weapon>(Slot),Head!=0,Streak,Held,Hazard!=0);
             }
             else if (W[0] == TEXT("T") && W.Num()==10 && Stage==ERoomStage::Playing &&
                      !MenuOpen) {
@@ -1685,6 +1688,8 @@ void FMapwarRoom::TickHost(district::Round& Game, float Dt) {
             Fire(Game,Pair.Key,R.TriggerLife,R.Sim.yaw,R.Sim.pitch);
         if (Stage==ERoomStage::Results) return;
     }
+    // The host judges hazards on every seat, predicted guests included, from their latest positions.
+    Game.touchHazards(players);
     if (!Game.projectiles.empty()) {
         const auto Before=Game.blasts.size();
         const int previousImpact=Game.lastImpact;
