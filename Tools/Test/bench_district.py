@@ -47,7 +47,7 @@ def main():
     print(f"Measuring pins {args.pin} and {args.second}. Log: {log}", flush=True)
     with tempfile.TemporaryDirectory(prefix="mapwar-bench-") as temp:
         store = Path(temp) / "districts"
-        command = [game, "-RenderOffscreen", "-unattended", "-nosplash", "-windowed", "-ResX=1280", "-ResY=720",
+        command = [game, "-RenderOffscreen", "-unattended", "-muteaudio", "-nosplash", "-windowed", "-ResX=1280", "-ResY=720",
                    "-ExecCmds=t.MaxFPS 45,Automation RunTests Mapwar.Live.DistrictBenchmark",
                    "-TestExit=Automation Test Queue Empty", f"-ABSLOG={log}", f"-ReportExportPath={run / 'report'}",
                    f"-UserDir={temp}", f"-MapwarPinStore={store}", f"-BenchLat={args.pin[0]:.7f}",
