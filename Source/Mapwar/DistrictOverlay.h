@@ -121,9 +121,10 @@ void minimap(const menu::Canvas& ui, const Round& game, bool hasBuildingLod, Ima
     using menu::Ink;
     using menu::Glyph;
     constexpr auto r = mapRect;
+    // Theme 02: Pop Street Minimap Sticker (#FFFDF5 frame + thick black outline + hard shadow)
     const menu::Rect shell{r.x-8,r.y-8,r.w+16,r.h+(hasBuildingLod ? 59.f : 38.f)};
-    ui.panelBox(shell,menu::SurfaceKind::HudGlass,Ink::Mint,8.f);
-    ui.frameAccent({r.x-3,r.y-3,r.w+6,r.h+6},Ink::Mint,true);
+    ui.panelBox(shell,menu::SurfaceKind::HudGlass,Ink::Background,14.f);
+    ui.box({r.x-2.5f,r.y-2.5f,r.w+5.f,r.h+5.f},Ink::Background);
     drawChart(r);
     const auto center=game.chartCenter();
     if (teamMode(game.mode)) {
@@ -181,25 +182,30 @@ void minimap(const menu::Canvas& ui, const Round& game, bool hasBuildingLod, Ima
             ui.symbol({x,y,13,13},Glyph::Battery,gamehud::teamInk(team));
         }
     }
+    // Theme 02 North Badge inside top-left of minimap
+    ui.panelBox({r.x+6,r.y+6,20,20},menu::SurfaceKind::Keycap,Ink::Background,10.f);
+    ui.centered({r.x+6,r.y+6,20,20},"N",10,Ink::Mint);
     const float y = r.y+r.h+6;
-    triangle({r.x+5,y+2},{r.x+1,y+11},{r.x+9,y+11},Ink::Mint);
-    ui.text(r.x+15,y-2,14,"N",Ink::Paper);
+    triangle({r.x+5,y+2},{r.x+1,y+11},{r.x+9,y+11},Ink::Pink);
+    ui.text(r.x+15,y-2,13,"N",Ink::Background);
     constexpr float scaleWidth = r.w*.2f;
     const float bar = r.x+r.w-86;
-    ui.box({bar,y+9,scaleWidth,2},Ink::Muted);
-    ui.box({bar,y+5,2,6},Ink::Muted);
-    ui.box({bar+scaleWidth-2,y+5,2,6},Ink::Muted);
+    ui.box({bar,y+9,scaleWidth,2},Ink::Background);
+    ui.box({bar,y+5,2,6},Ink::Background);
+    ui.box({bar+scaleWidth-2,y+5,2,6},Ink::Background);
     char distance[24];
     std::snprintf(distance,sizeof(distance),"%d m",int(std::lround(.4f*game.chartExtent())));
-    ui.text(bar+scaleWidth+7,y-2,14,distance,Ink::Paper);
+    ui.text(bar+scaleWidth+7,y-2,13,distance,Ink::Background);
     if (hasBuildingLod) {
         const float row = y+21;
-        ui.box({r.x,row,21,16},Ink::BuildingLod3);
-        ui.symbol({r.x+2,row+1,17,14},Glyph::Building,Ink::Paper);
-        ui.text(r.x+25,row-1,14,"LOD3",Ink::Paper);
-        ui.box({bar,row,21,16},Ink::BuildingLod4);
-        ui.symbol({bar+2,row+1,17,14},Glyph::Room,Ink::Paper);
-        ui.text(bar+25,row-1,14,"LOD4",Ink::Paper);
+        ui.panelBox({r.x-2,row-2,66,20},menu::SurfaceKind::Tag,Ink::BuildingLod3,5.f);
+        ui.box({r.x,row,19,16},Ink::BuildingLod3);
+        ui.symbol({r.x+2,row+1,15,14},Glyph::Building,Ink::Background);
+        ui.text(r.x+23,row-1,13,"LOD3",Ink::Background);
+        ui.panelBox({bar-2,row-2,66,20},menu::SurfaceKind::Tag,Ink::BuildingLod4,5.f);
+        ui.box({bar,row,19,16},Ink::BuildingLod4);
+        ui.symbol({bar+2,row+1,15,14},Glyph::Room,Ink::Paper);
+        ui.text(bar+23,row-1,13,"LOD4",Ink::Paper);
     }
 }
 }

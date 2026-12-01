@@ -3,13 +3,15 @@
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Engine/Texture2D.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "TextureResource.h"
 
 namespace {
 enum class Medal { Battery, Target, Crown };
 constexpr float KillSeconds=1.55f;
 
-// All the pieces of a sticker move together as it pops into place.
+// Theme 02 Pop Comic Splash Banner (#FF2E93 / #C8FF00 / #00C8FF + thick #14121F outline & hard shadow)
 void DrawSticker(UCanvas& canvas,UFont& font,FVector2D origin,float unit,Medal medal,
                  const FString& label,FColor paint,float age,float duration) {
     const float enter=FMath::Clamp(age/.22f,0.f,1.f);
@@ -17,7 +19,7 @@ void DrawSticker(UCanvas& canvas,UFont& font,FVector2D origin,float unit,Medal m
     origin.Y-=(1.f-enter)*12.f*unit;
     const float alpha=FMath::Clamp((duration-age)/.32f,0.f,1.f);
     auto ink=[alpha](FColor color) { FLinearColor c(color); c.A=alpha; return c; };
-    const auto dark=ink(FColor(32,32,56)),cream=ink(FColor(255,249,225)),accent=ink(paint);
+    const auto dark=ink(FColor(20,18,31)),cream=ink(FColor(255,253,245)),lime=ink(FColor(200,255,0)),accent=ink(paint);
     TArray<FCanvasUVTri> tris;
     auto tri=[&](FVector2D a,FVector2D b,FVector2D c,FLinearColor color) {
         auto& t=tris.AddDefaulted_GetRef();
@@ -36,43 +38,50 @@ void DrawSticker(UCanvas& canvas,UFont& font,FVector2D origin,float unit,Medal m
             last=next;
         }
     };
-    quad({-87,-17},{105,-17},{96,21},{-93,21},dark);
-    quad({-88,-20},{106,-20},{97,17},{-94,17},cream);
-    quad({-87,-17},{102,-17},{95,14},{-92,14},dark);
-    quad({87,-17},{95,-17},{88,14},{80,14},accent);
+    // Hard offset pop shadow (#14121F)
+    quad({-84,-14},{112,-14},{103,24},{-90,24},dark);
+    // Thick black outline frame
+    quad({-90,-22},{108,-22},{99,19},{-96,19},dark);
+    // Vivid splash body (Hot Pink / Cyan / Lime)
+    quad({-86,-18},{103,-18},{95,15},{-91,15},accent);
+    // Electric lime speed stripe on right end
+    quad({83,-18},{95,-18},{88,15},{76,15},lime);
     const FVector2D hub(-80,-2);
-    disc(hub,27,10,dark); disc(hub,24,10,cream); disc(hub,21,10,accent);
+    disc(hub,27,12,dark); disc(hub,23,12,lime);
     if (medal==Medal::Battery) {
-        tri(hub+FVector2D(5,-16),hub+FVector2D(-12,3),hub+FVector2D(4,3),dark);
-        tri(hub+FVector2D(-3,-2),hub+FVector2D(12,-2),hub+FVector2D(-6,16),dark);
+        tri(hub+FVector2D(5,-15),hub+FVector2D(-11,2),hub+FVector2D(4,2),dark);
+        tri(hub+FVector2D(-3,-2),hub+FVector2D(11,-2),hub+FVector2D(-5,15),dark);
     } else if (medal==Medal::Target) {
-        disc(hub,15,32,dark); disc(hub,11.5,32,cream); disc(hub,7.5,32,accent); disc(hub,4,16,dark);
+        disc(hub,15,32,dark); disc(hub,11,32,cream); disc(hub,7,32,accent); disc(hub,3.5,16,dark);
     } else {
         tri({-94,-11},{-90,6},{-79,6},dark); tri({-91,6},{-80,-16},{-69,6},dark);
         tri({-81,6},{-70,6},{-66,-11},dark);
         quad({-90,8},{-70,8},{-71,11},{-89,11},dark);
     }
-    // The pieces fly out from the two ends, keeping the lettering and sight line clear.
     if (age<.65f) {
         const float travel=age/.65f;
         for (int i=0;i<10;++i) {
             const float side=i%2 ? 1.f : -1.f;
             const float lane=float(i/2)-2.f;
-            const FVector2D p(side*(103.f+travel*(25.f+4.f*i)),lane*(6.f+16.f*travel)+20.f*travel*travel);
+            const FVector2D p(side*(105.f+travel*(25.f+4.f*i)),lane*(6.f+16.f*travel)+20.f*travel*travel);
             const float angle=i*1.75f+side*travel*3.f;
-            const FVector2D a=FVector2D(FMath::Cos(angle),FMath::Sin(angle))*(4.f-2.f*travel);
+            const FVector2D a=FVector2D(FMath::Cos(angle),FMath::Sin(angle))*(4.5f-2.f*travel);
             const FVector2D b(-a.Y*.58,a.X*.58);
-            auto color=i%3 ? accent : cream; color.A*=1.f-travel;
+            auto color=i%2 ? lime : cream; color.A*=1.f-travel;
             quad(p-a,p+b,p+a,p-b,color);
         }
     }
     FCanvasTriangleItem shape(tris,canvas.DefaultTexture->GetResource());
     shape.BlendMode=SE_BLEND_Translucent;
     canvas.DrawItem(shape);
+    static const bool noText=FParse::Param(FCommandLine::Get(),TEXT("MapwarVisualNoText"));
+    if (noText) return;
     auto face=font.GetLegacySlateFontInfo();
-    face.Size=FMath::Max(1,FMath::RoundToInt(16.f*scale));
-    FCanvasTextItem title(origin+FVector2D(15,-2)*scale,FText::FromString(label),face,cream);
+    face.Size=FMath::Max(1,FMath::RoundToInt(17.f*scale));
+    const FLinearColor textCol=(paint.R>180 && paint.G>220) || (paint.G>180 && paint.B>220) ? dark : cream;
+    FCanvasTextItem title(origin+FVector2D(12,-2)*scale,FText::FromString(label),face,textCol);
     title.bCentreX=title.bCentreY=true;
+    if (textCol==cream) title.EnableShadow(dark,FVector2D(FMath::Max(1.f,1.4f*scale),FMath::Max(1.f,1.4f*scale)));
     canvas.DrawItem(title);
 }
 }
@@ -89,7 +98,7 @@ void AMapwarHUD::DrawBattleAwards(const district::Round& game,int local,UFont* f
     };
     for (int side=0;side<2;++side) if (game.captureEffect[side]>0) {
         show(Medal::Battery,side==0 ? TEXT("赤チーム  +1") : TEXT("青チーム  +1"),
-             side==0 ? FColor(255,107,112) : FColor(85,196,255),
+             side==0 ? FColor(255,46,147) : FColor(0,200,255),
              game.captureEffectDuration-game.captureEffect[side],game.captureEffectDuration);
     }
     const district::Elimination* head=nullptr;
@@ -100,8 +109,8 @@ void AMapwarHUD::DrawBattleAwards(const district::Round& game,int local,UFont* f
         if (!head && it->headshot) head=&*it;
         if (!streak && it->lifeKills>=2) streak=&*it;
     }
-    if (head) show(Medal::Target,TEXT("HEADSHOT!"),FColor(255,126,177),
+    if (head) show(Medal::Target,TEXT("HEADSHOT!!"),FColor(255,46,147),
                    district::Elimination::duration-head->remaining,KillSeconds);
-    if (streak) show(Medal::Crown,FString::Printf(TEXT("STREAK ×%d"),streak->lifeKills),
-                     FColor(255,204,72),district::Elimination::duration-streak->remaining,KillSeconds);
+    if (streak) show(Medal::Crown,FString::Printf(TEXT("STREAK x%d!!"),streak->lifeKills),
+                     FColor(200,255,0),district::Elimination::duration-streak->remaining,KillSeconds);
 }

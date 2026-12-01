@@ -196,9 +196,9 @@ gameaudio::Effect Tracker::observe(const AMapwarController& pc,float dt) {
 void Tracker::draw(const menu::Canvas& ui) const {
     if (remaining<=0) return;
     const auto view=describe(toast);
-    constexpr menu::Rect r{455,688,370,28};
-    ui.panelBox(r,menu::SurfaceKind::Toast,view.ink,7.f);
-    ui.symbol({r.x+12,r.y+5,18,18},view.icon,view.ink);
-    ui.text(r.x+40,r.y+5,14,view.label,I::Paper);
+    constexpr menu::Rect r{455,10,370,30};
+    ui.panelBox(r,menu::SurfaceKind::Toast,view.ink,11.f);
+    ui.symbol({r.x+12,r.y+6,18,18},view.icon,view.ink);
+    ui.text(r.x+40,r.y+6,14,view.label,I::Paper);
 }
 }

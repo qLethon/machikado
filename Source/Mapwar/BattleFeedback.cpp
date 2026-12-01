@@ -161,18 +161,18 @@ void draw(const menu::Canvas& ui,const Tracker& t) {
     const auto look=appearance(e,t.seat,t.team,t.mode);
     const float strength=n.remaining/noticeSeconds;
     if (t.screen==district::Screen::Result) {
-        if (resultKind(e.kind)) ui.box({45,90,307*strength,5},look.accent);
+        if (resultKind(e.kind)) ui.box({57,92,283*strength,4},look.accent);
         return;
     }
     const float x=36,y=184;
-    ui.panelBox({x,y,279,44},menu::SurfaceKind::Toast,look.accent,7.f);
+    ui.panelBox({x,y,282,44},menu::SurfaceKind::Toast,look.accent,12.f);
     float iconX=x+11;
     if (e.team>=0) {
         ui.symbol({iconX,y+9,24,24},e.team==0 ? Glyph::Sun : Glyph::Moon,e.team==0 ? Ink::RedTeam : Ink::BlueTeam);
         iconX+=29;
     }
-    ui.symbol({iconX,y+7,29,29},look.from);
-    ui.symbol({iconX+32,y+14,13,15},Glyph::ChevronRight,Ink::Muted);
+    ui.symbol({iconX,y+7,29,29},look.from,Ink::Paper);
+    ui.symbol({iconX+32,y+14,13,15},Glyph::ChevronRight,Ink::DarkSub);
     ui.symbol({iconX+47,y+7,29,29},look.to,look.accent);
     ui.text(iconX+83,y+12,15,look.caption,Ink::Paper);
     if (e.count>1 && (e.kind==Kind::HealthPickup || e.kind==Kind::AmmoPickup)) {
@@ -180,7 +180,7 @@ void draw(const menu::Canvas& ui,const Tracker& t) {
         std::snprintf(count,sizeof(count),"×%d",e.count);
         ui.text(x+224,y+12,15,count,look.accent);
     }
-    ui.box({x+4,y+41,(271.f)*strength,2},look.accent);
+    ui.box({x+8,y+40,(266.f)*strength,3},look.accent);
     const bool score=e.kind==Kind::BatteryScore || e.kind==Kind::EnemyScore;
     if (!t.waiting && t.mode==district::Mode::CaptureBattery && e.team>=0 && e.kind!=Kind::MatchStart) {
         const int owner=score ? 1-e.team : e.team;
