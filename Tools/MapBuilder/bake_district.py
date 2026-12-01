@@ -337,6 +337,15 @@ def bake(source, target, catalog):
     if volumes:
         manifest.setdefault("builder_volumes", []).extend(volumes)
     manifest.pop("survey_texture_indices", None)
+    # Redraw the minimap from the placed props and tunnels, over the playable square only.
+    from chart_render import chart_pixels, chart_square, heightmap, place_panel, read_png, write_png
+    surfaces = manifest["stage"]["build_surface"]
+    center, half = chart_square(surfaces)
+    floor_z = max(s["z"] for s in surfaces)
+    chart_size = 800
+    top = heightmap(result, VERTEX, center, half, chart_size, floor_z + 30)
+    chart = chart_pixels(top, chart_size, floor_z)
+    manifest["chart"] = {"center": center, "extent": half}
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as work:
         files = Path(work) / "district"
@@ -344,8 +353,10 @@ def bake(source, target, catalog):
         facades.mkdir(parents=True)
         for i, photo in enumerate(sheets[:split] + added_sheets + sheets[split:]):
             shutil.copyfile(photo, facades / f"Kannai_{i}.jpg")
-        for name in ("district.nav", "chart.png", "selector.png"):
-            shutil.copyfile(stage / name, files / name)
+        shutil.copyfile(stage / "district.nav", files / "district.nav")
+        write_png(files / "chart.png", chart_size, chart_size, chart)
+        width, height, selector = read_png(stage / "selector.png")
+        write_png(files / "selector.png", width, height, place_panel(selector, chart, chart_size))
         raw = bytearray(struct.pack("<4sI", b"MW04", len(result)))
         for batch in result:
             raw += U32.pack(len(batch) // 32) + batch

@@ -251,7 +251,8 @@ bool ReadDistrictSettings(const FString& Manifest,size_t Count,size_t FirstRoad,
                          std::vector<district::BuilderVolume>& Volumes,
                          TArray<int32>& TextureIndices,bool& AuthoredShotFloors,
                          std::optional<district::Point>& ScannerSpot,
-                         std::array<std::vector<district::Round::AuthoredSpawn>,2>& Spawns) {
+                         std::array<std::vector<district::Round::AuthoredSpawn>,2>& Spawns,
+                         std::optional<district::Round::AuthoredChart>& Chart) {
     TSharedPtr<FJsonObject> Json;
     if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Manifest),Json) || !Json) return true;
     // "scanner_spot": [x,y,z] is the sabotage antenna's floor point placed in the builder.
@@ -268,6 +269,16 @@ bool ReadDistrictSettings(const FString& Manifest,size_t Count,size_t FirstRoad,
                 !(*Object)->TryGetNumberField(TEXT("yaw_rad"),Yaw) || !FMath::IsFinite(Yaw)) return false;
             Spawns[Team==TEXT("red") ? 0 : 1].push_back({Feet,float(Yaw)});
         }
+    }
+    // "chart": {"center": [x,y], "extent": half} is the square drawn by chart.png and the selector panel.
+    if (const TSharedPtr<FJsonObject>* Square=nullptr; Json->TryGetObjectField(TEXT("chart"),Square)) {
+        const TArray<TSharedPtr<FJsonValue>>* Center=nullptr;
+        double X,Y,Extent;
+        if (!(*Square)->TryGetArrayField(TEXT("center"),Center) || Center->Num()!=2 ||
+            !(*Center)[0]->TryGetNumber(X) || !(*Center)[1]->TryGetNumber(Y) ||
+            !(*Square)->TryGetNumberField(TEXT("extent"),Extent) || !FMath::IsFinite(X) || !FMath::IsFinite(Y) ||
+            !(Extent>1 && Extent<=district::extent) || FMath::Abs(X)>district::extent || FMath::Abs(Y)>district::extent) return false;
+        Chart=district::Round::AuthoredChart{{float(X),float(Y),0},float(Extent)};
     }
     // Builder exports have this array even when no spawn markers were placed.
     AuthoredShotFloors=Json->HasTypedField<EJson::Array>(TEXT("authored_spawns")) &&
@@ -474,7 +485,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     TArray<int32> TextureIndices;
     std::vector<district::BuilderVolume> Volumes;
     if (!ReadDistrictSettings(Manifest,Geometry.batch.size(),FirstRoad,BatchUse,Candidate.jumpPads,Candidate.hazards,Volumes,
-                              TextureIndices,Candidate.authoredShotFloors,Candidate.authoredScanner,Candidate.authoredSpawns)) return false;
+                              TextureIndices,Candidate.authoredShotFloors,Candidate.authoredScanner,Candidate.authoredSpawns,Candidate.authoredChart)) return false;
     uint32 Layout[]={uint32(Candidate.gridWidth),uint32(Candidate.meshFloor)};
     PreparedHash.Update(reinterpret_cast<const uint8*>(Layout),sizeof(Layout));
     if (!BatchUse.empty()) PreparedHash.Update(reinterpret_cast<const uint8*>(BatchUse.data()),BatchUse.size());

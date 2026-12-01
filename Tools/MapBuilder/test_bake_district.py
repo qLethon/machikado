@@ -48,6 +48,14 @@ class BakeDistrictTest(unittest.TestCase):
             self.assertEqual(district["jump_pads"][-1]["landing"], [10, 0, 45])
             self.assertEqual(district["authored_spawns"][0]["team"], "red")
             self.assertEqual(district["scanner_spot"], [0, 4, 45])
+            # The minimap is redrawn from the placed props over the build surface square.
+            from chart_render import read_png
+            self.assertEqual(district["chart"]["center"], [0.0, 0.0])
+            self.assertGreater(district["chart"]["extent"], 45)
+            width, height, rows = read_png(target / "chart.png")
+            self.assertEqual((width, height), (800, 800))
+            self.assertGreater(len(set(rows[height // 2][i:i + 3] for i in range(0, width * 3, 3))), 2)
+            self.assertEqual(read_png(target / "selector.png")[:2], (1280, 720))
             with self.assertRaises(FileExistsError):
                 bake(source, target, CATALOG)
 

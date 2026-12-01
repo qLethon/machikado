@@ -555,8 +555,17 @@ struct Round : Runner {
     bool hasOutdoorSteps() const { return builderStage || nightWorkshop() || mapKind==MapKind::OsakaExpo || mapKind==MapKind::Factory || mapKind==MapKind::FountainGarden; }
     std::vector<JumpPad> jumpPads;
     std::vector<Hazard> hazards;
-    Point chartCenter() const { return mapKind==MapKind::ScanRoom ? Point{17,-27,0} : Point{}; }
-    float chartExtent() const { return mapKind==MapKind::ScanRoom || nightWorkshop() ? 50.f : worldExtent(); }
+    // Builder exports draw chart.png and selector.png over their playable square ("chart" in district.json).
+    struct AuthoredChart { Point center; float extent; };
+    std::optional<AuthoredChart> authoredChart;
+    Point chartCenter() const {
+        if (authoredChart) return authoredChart->center;
+        return mapKind==MapKind::ScanRoom ? Point{17,-27,0} : Point{};
+    }
+    float chartExtent() const {
+        if (authoredChart) return authoredChart->extent;
+        return mapKind==MapKind::ScanRoom || nightWorkshop() ? 50.f : worldExtent();
+    }
     int killLimit = killLimits.front();
     float seconds = ffaSeconds, elapsed = 0;
     std::array<Runner,2> bots{};
@@ -820,6 +829,7 @@ struct Round : Runner {
         return {side,side*35.f,0}; // Clear floor beneath each writing desk.
     }
     Point sabotageGate(int team) const {
+        if (team>=0 && team<2 && !authoredSpawns[team].empty()) return authoredSpawns[team].front().feet;
         const float side=team==0 ? -1.f : 1.f;
         if (mapKind==MapKind::FountainGarden) return {side*39.f,1,0};
         return nightWorkshop() ? Point{side,side*41.f,0} : Point{side*SabotageMatch::gateX,0,0};
