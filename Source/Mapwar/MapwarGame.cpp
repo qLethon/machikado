@@ -1,4 +1,7 @@
 #include "MapwarGame.h"
+#include "BuilderVolumeManifest.h"
+#include "MapBuilder.h"
+#include "DistrictMeshIO.h"
 #include "Components/AudioComponent.h"
 #include "LauncherEffects.h"
 #include "ToyArmory.h"
@@ -154,9 +157,11 @@ FString FixedRoomFolder(district::MapKind kind) {
     if (kind==district::MapKind::Apartment) return Data(TEXT("Primavera"));
     if (kind==district::MapKind::Factory) return Data(TEXT("Factory"));
     if (kind==district::MapKind::FountainGarden) return Data(TEXT("FountainGarden"));
+    if (kind==district::MapKind::Cast) return Data(TEXT("Cast"));
     return {};
 }
-bool ReadDistrictMesh(const TArray<uint8>& Bytes,district::Mesh& Geometry) {
+}
+bool ReadMapwarDistrictMesh(const TArray<uint8>& Bytes,district::Mesh& Geometry) {
     if (Bytes.Num()<8 || FMemory::Memcmp(Bytes.GetData(),"MWZ4",4))
         return district::readMesh(Bytes.GetData(),Bytes.Num(),Geometry);
     uint32 Size;
@@ -167,6 +172,7 @@ bool ReadDistrictMesh(const TArray<uint8>& Bytes,district::Mesh& Geometry) {
     return FCompression::UncompressMemory(NAME_Zlib,Raw.GetData(),Size,Bytes.GetData()+8,Bytes.Num()-8) &&
            district::readMesh(Raw.GetData(),Size,Geometry);
 }
+namespace {
 // Upload the precomputed native-resolution blocks directly to the GPU.
 UTexture2D* LoadSurveyBlocks(const FString& Path) {
     TArray<uint8> File;
@@ -191,22 +197,43 @@ FVector World(district::Point P) {
 district::Point DistrictPoint(FVector V) {
     return {float(V.X*.01),float(-V.Y*.01),float(V.Z*.01)};
 }
+bool ReadManifestPoint(const FJsonObject& Object,const TCHAR* Name,district::Point& Point) {
+    const TArray<TSharedPtr<FJsonValue>>* Values=nullptr;
+    if (!Object.TryGetArrayField(Name,Values) || Values->Num()!=3) return false;
+    double xyz[3];
+    for (int i=0;i<3;++i) {
+        const auto& value=(*Values)[i];
+        if (!value || value->Type!=EJson::Number || !value->TryGetNumber(xyz[i]) ||
+            !FMath::IsFinite(xyz[i]) || FMath::Abs(xyz[i])>(i==2 ? 1000. : district::extent)) return false;
+    }
+    Point={float(xyz[0]),float(xyz[1]),float(xyz[2])};
+    return true;
+}
+// "hazards": [{"min": [x,y,z], "max": [x,y,z], "damage": 9999}] in game metres; damage is optional.
+bool ReadHazards(const FJsonObject& Json,std::vector<district::Hazard>& Hazards) {
+    if (!Json.HasField(TEXT("hazards"))) return true;
+    const TArray<TSharedPtr<FJsonValue>>* Entries=nullptr;
+    if (!Json.TryGetArrayField(TEXT("hazards"),Entries)) return false;
+    for (const auto& Entry : *Entries) {
+        const TSharedPtr<FJsonObject>* Object=nullptr;
+        district::Hazard Box{};
+        if (!Entry || !Entry->TryGetObject(Object) || !ReadManifestPoint(**Object,TEXT("min"),Box.min) ||
+            !ReadManifestPoint(**Object,TEXT("max"),Box.max) ||
+            Box.min.x>Box.max.x || Box.min.y>Box.max.y || Box.min.z>Box.max.z) return false;
+        double Damage=district::Hazard::lethalDamage;
+        if ((*Object)->HasField(TEXT("damage")) &&
+            (!(*Object)->TryGetNumberField(TEXT("damage"),Damage) || !(Damage>=1 && Damage<=district::Hazard::lethalDamage) ||
+             Damage!=FMath::FloorToDouble(Damage))) return false;
+        Box.damage=int(Damage);
+        Hazards.push_back(Box);
+    }
+    return true;
+}
 bool ReadJumpPads(const FJsonObject& Json,std::vector<district::JumpPad>& Pads) {
     if (!Json.HasField(TEXT("jump_pads"))) return true;
     const TArray<TSharedPtr<FJsonValue>>* Entries=nullptr;
     if (!Json.TryGetArrayField(TEXT("jump_pads"),Entries)) return false;
-    auto readPoint=[](const FJsonObject& Object,const TCHAR* Name,district::Point& Point) {
-        const TArray<TSharedPtr<FJsonValue>>* Values=nullptr;
-        if (!Object.TryGetArrayField(Name,Values) || Values->Num()!=3) return false;
-        double xyz[3];
-        for (int i=0;i<3;++i) {
-            const auto& value=(*Values)[i];
-            if (!value || value->Type!=EJson::Number || !value->TryGetNumber(xyz[i]) ||
-                !FMath::IsFinite(xyz[i]) || FMath::Abs(xyz[i])>(i==2 ? 1000. : district::extent)) return false;
-        }
-        Point={float(xyz[0]),float(xyz[1]),float(xyz[2])};
-        return true;
-    };
+    const auto readPoint=ReadManifestPoint;
     for (const auto& Entry : *Entries) {
         const TSharedPtr<FJsonObject>* Object=nullptr;
         district::JumpPad Pad{};
@@ -220,9 +247,42 @@ bool ReadJumpPads(const FJsonObject& Json,std::vector<district::JumpPad>& Pads) 
     return true;
 }
 bool ReadDistrictSettings(const FString& Manifest,size_t Count,size_t FirstRoad,std::vector<district::SurfaceUse>& Use,
-                         std::vector<district::JumpPad>& Pads,TArray<int32>& TextureIndices) {
+                         std::vector<district::JumpPad>& Pads,std::vector<district::Hazard>& Hazards,
+                         std::vector<district::BuilderVolume>& Volumes,
+                         TArray<int32>& TextureIndices,bool& AuthoredShotFloors,
+                         std::optional<district::Point>& ScannerSpot,
+                         std::array<std::vector<district::Round::AuthoredSpawn>,2>& Spawns,
+                         std::optional<district::Round::AuthoredChart>& Chart) {
     TSharedPtr<FJsonObject> Json;
     if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Manifest),Json) || !Json) return true;
+    // "scanner_spot": [x,y,z] is the sabotage antenna's floor point placed in the builder.
+    if (Json->HasField(TEXT("scanner_spot")) && !ReadManifestPoint(*Json,TEXT("scanner_spot"),ScannerSpot.emplace())) return false;
+    // "authored_spawns": [{"team": "red"|"blue", "position": [x,y,z], "yaw_rad": r}] are the builder's floor points.
+    if (const TArray<TSharedPtr<FJsonValue>>* Entries=nullptr; Json->TryGetArrayField(TEXT("authored_spawns"),Entries)) {
+        for (const auto& Entry:*Entries) {
+            const TSharedPtr<FJsonObject>* Object=nullptr;
+            FString Team;
+            double Yaw;
+            district::Point Feet;
+            if (!Entry || !Entry->TryGetObject(Object) || !(*Object)->TryGetStringField(TEXT("team"),Team) ||
+                (Team!=TEXT("red") && Team!=TEXT("blue")) || !ReadManifestPoint(**Object,TEXT("position"),Feet) ||
+                !(*Object)->TryGetNumberField(TEXT("yaw_rad"),Yaw) || !FMath::IsFinite(Yaw)) return false;
+            Spawns[Team==TEXT("red") ? 0 : 1].push_back({Feet,float(Yaw)});
+        }
+    }
+    // "chart": {"center": [x,y], "extent": half} is the square drawn by chart.png and the selector panel.
+    if (const TSharedPtr<FJsonObject>* Square=nullptr; Json->TryGetObjectField(TEXT("chart"),Square)) {
+        const TArray<TSharedPtr<FJsonValue>>* Center=nullptr;
+        double X,Y,Extent;
+        if (!(*Square)->TryGetArrayField(TEXT("center"),Center) || Center->Num()!=2 ||
+            !(*Center)[0]->TryGetNumber(X) || !(*Center)[1]->TryGetNumber(Y) ||
+            !(*Square)->TryGetNumberField(TEXT("extent"),Extent) || !FMath::IsFinite(X) || !FMath::IsFinite(Y) ||
+            !(Extent>1 && Extent<=district::extent) || FMath::Abs(X)>district::extent || FMath::Abs(Y)>district::extent) return false;
+        Chart=district::Round::AuthoredChart{{float(X),float(Y),0},float(Extent)};
+    }
+    // Builder exports have this array even when no spawn markers were placed.
+    AuthoredShotFloors=Json->HasTypedField<EJson::Array>(TEXT("authored_spawns")) &&
+        Json->HasTypedField<EJson::Object>(TEXT("stage"));
     if (Json->HasField(TEXT("survey_texture_indices"))) {
         const TArray<TSharedPtr<FJsonValue>>* Values=nullptr;
         if (!Json->TryGetArrayField(TEXT("survey_texture_indices"),Values) ||
@@ -249,7 +309,8 @@ bool ReadDistrictSettings(const FString& Manifest,size_t Count,size_t FirstRoad,
         return true;
     };
     return Read(TEXT("indoor_batches"),district::SurfaceUse::Indoor) &&
-           Read(TEXT("indoor_door_batches"),district::SurfaceUse::ClosedDoor) && ReadJumpPads(*Json,Pads);
+           Read(TEXT("indoor_door_batches"),district::SurfaceUse::ClosedDoor) && ReadJumpPads(*Json,Pads) &&
+           ReadHazards(*Json,Hazards) && ReadBuilderVolumes(*Json,Volumes);
 }
 UTexture2D* LoadHudTexture(const FString& Path,std::vector<uint8_t>* WaterCells=nullptr,int Width=district::grid) {
     FImage Image;
@@ -348,6 +409,7 @@ void AMapwarController::EndPlay(const EEndPlayReason::Type Reason) {
     FlushFrameTelemetry(FPlatformTime::Seconds(),true);
     StopNoxVoice();
     EndProfileEdit();
+    if (Builder) { Builder->Close(*this); Builder.Reset(); }
     Profiles.Flush();
     UpdatePinSearch(false);
     PinSurvey.close();
@@ -357,7 +419,7 @@ void AMapwarController::EndPlay(const EEndPlayReason::Type Reason) {
     PinService.districts.close();
     Super::EndPlay(Reason);
 }
-bool AMapwarController::InstallDistrict(const FString& NewFolder) {
+bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderStage) {
     const bool Custom = !NewFolder.IsEmpty();
     const FString Folder = Custom ? NewFolder : Data(TEXT(""));
     district::Round Candidate;
@@ -366,6 +428,9 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
         for (auto kind : district::fixedRooms)
             if (FPaths::IsSamePath(Folder,FixedRoomFolder(kind))) { Candidate.mapKind=kind; break; }
     }
+    // Builder exports shipped as a map keep the stage's stacked floors, but are full game maps.
+    const bool AuthoredStage=BuilderStage || Candidate.mapKind==district::MapKind::Cast;
+    Candidate.builderStage=AuthoredStage;
     if (Candidate.nightWorkshop()) Candidate.mapStart={0,-22,0};
     if (Candidate.mapKind==district::MapKind::ScanRoom) Candidate.mapStart={1,1,0};
     if (Candidate.mapKind==district::MapKind::Apartment) {
@@ -377,7 +442,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     if (Candidate.mapKind==district::MapKind::FountainGarden) Candidate.mapStart={-21,-7,0};
     const bool leavingRestricted=Game.mapKind==district::MapKind::Apartment || Game.mapKind==district::MapKind::Factory;
     const auto preferred=leavingRestricted && !district::supportsTeamMode(Candidate.mapKind,Game.mode) ? PreferredMapMode : Game.mode;
-    Candidate.mode=district::mapMode(Candidate.mapKind,preferred);
+    Candidate.mode=BuilderStage ? district::Mode::Explore : district::mapMode(Candidate.mapKind,preferred);
     Candidate.killLimit = Game.killLimit;
     TArray<uint8> Bytes;
     if (!FFileHelper::LoadFileToArray(Bytes, *FPaths::Combine(Folder, TEXT("district.nav"))) ||
@@ -387,7 +452,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     CollisionHash.Update(Bytes.GetData(),Bytes.Num());
     district::Mesh Geometry;
     if (!FFileHelper::LoadFileToArray(Bytes, *FPaths::Combine(Folder, TEXT("district.mesh"))) ||
-        !ReadDistrictMesh(Bytes,Geometry))
+        !ReadMapwarDistrictMesh(Bytes,Geometry))
         return false;
     FSHA1 PreparedHash;
     PreparedHash.Update(Bytes.GetData(),Bytes.Num());
@@ -397,8 +462,8 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     if (!NewSelector)
         return false;
     std::vector<uint8_t> WaterCells;
-    UTexture2D* NewChart = LoadHudTexture(FPaths::Combine(Folder,TEXT("chart.png")),&WaterCells,Candidate.gridWidth);
-    if (WaterCells.empty()) {
+    UTexture2D* NewChart = LoadHudTexture(FPaths::Combine(Folder,TEXT("chart.png")),AuthoredStage ? nullptr : &WaterCells,Candidate.gridWidth);
+    if (!AuthoredStage && WaterCells.empty()) {
         FImage SelectorImage;
         if (FImageUtils::LoadImage(*SelectorPath,SelectorImage)) {
             SelectorImage.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
@@ -406,8 +471,9 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
                                                            SelectorImage.SizeX,SelectorImage.SizeY,Candidate.gridWidth,true);
         }
     }
-    const bool HasWaterChart=!WaterCells.empty();
-    if (!HasWaterChart) {
+    if (AuthoredStage) WaterCells.assign(Candidate.nav.size(),0); // authored drop-offs and hazards own this contact
+    const bool HasWaterChart=!AuthoredStage && !WaterCells.empty();
+    if (!HasWaterChart && !AuthoredStage) {
         // Legacy districts without a readable chart retain their original movement limits.
         WaterCells.resize(Candidate.nav.size());
         for (size_t i=0;i<WaterCells.size();++i) WaterCells[i]=Candidate.nav[i]==0;
@@ -417,7 +483,9 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     const size_t FirstRoad=district::collisionInput::firstRoadPhotoBatch(Geometry);
     std::vector<district::SurfaceUse> BatchUse;
     TArray<int32> TextureIndices;
-    if (!ReadDistrictSettings(Manifest,Geometry.batch.size(),FirstRoad,BatchUse,Candidate.jumpPads,TextureIndices)) return false;
+    std::vector<district::BuilderVolume> Volumes;
+    if (!ReadDistrictSettings(Manifest,Geometry.batch.size(),FirstRoad,BatchUse,Candidate.jumpPads,Candidate.hazards,Volumes,
+                              TextureIndices,Candidate.authoredShotFloors,Candidate.authoredScanner,Candidate.authoredSpawns,Candidate.authoredChart)) return false;
     uint32 Layout[]={uint32(Candidate.gridWidth),uint32(Candidate.meshFloor)};
     PreparedHash.Update(reinterpret_cast<const uint8*>(Layout),sizeof(Layout));
     if (!BatchUse.empty()) PreparedHash.Update(reinterpret_cast<const uint8*>(BatchUse.data()),BatchUse.size());
@@ -435,6 +503,12 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     Candidate.floor=std::move(Prepared.floor);
     Candidate.collision=std::move(Prepared.collision);
     Candidate.collision.blocked=std::move(WaterCells);
+    for (size_t i=0;i<Volumes.size();++i) {
+        const auto& V=Volumes[i];
+        Candidate.collision.setBuilderVolume(uint32_t(0xff000000+i),V);
+        const float Values[]={float(V.kind),V.pos.x,V.pos.y,V.pos.z,V.size.x,V.size.y,V.size.z,V.yaw};
+        CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
+    }
     if (Candidate.meshFloor) {
         // Hash the floor geometry without lighting or UVs.
         for (const auto& Face : Candidate.floor.faces) {
@@ -442,6 +516,10 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
             CollisionHash.Update(reinterpret_cast<const uint8*>(&Face.b),sizeof(Face.b));
             CollisionHash.Update(reinterpret_cast<const uint8*>(&Face.c),sizeof(Face.c));
         }
+    }
+    for (const auto& Box : Candidate.hazards) {  // Host and guests must agree on what eliminates a body.
+        const float Values[]={Box.min.x,Box.min.y,Box.min.z,Box.max.x,Box.max.y,Box.max.z,float(Box.damage)};
+        CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
     }
     for (const auto& Pad : Candidate.jumpPads) {
         const float Values[]={Pad.center.x,Pad.center.y,Pad.center.z,Pad.radius,Pad.landing.x,Pad.landing.y,Pad.landing.z};
@@ -468,7 +546,8 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
         LoadError = TEXT("Run Start-UE.ps1 to prepare M_District.");
         return false;
     }
-    const bool outdoor=!district::isFixedRoom(Candidate.mapKind) || Candidate.mapKind==district::MapKind::OsakaExpo ||
+    const bool outdoor=AuthoredStage ? Manifest.Contains(TEXT("\"outdoor_day\"")) :
+                       !district::isFixedRoom(Candidate.mapKind) || Candidate.mapKind==district::MapKind::OsakaExpo ||
                        Candidate.mapKind==district::MapKind::Factory || Candidate.mapKind==district::MapKind::FountainGarden;
     auto *TreeMaterial = LoadObject<UMaterialInterface>(nullptr,outdoor ?
         TEXT("/Game/Generated/M_SummerFoliage.M_SummerFoliage") : TEXT("/Game/Generated/M_StreetTree.M_StreetTree"));
@@ -658,7 +737,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
         LoadError=TEXT("Cannot load the district water surface.");
         return false;
     }
-    AddCityBackdrop(*Streets,Candidate,Geometry,Master,StreetColor);
+    if (!AuthoredStage) AddCityBackdrop(*Streets,Candidate,Geometry,Master,StreetColor);
     if (DistrictActor) DistrictActor->Destroy();
     DistrictActor = Streets;
     if (Candidate.nightWorkshop()) {
@@ -693,6 +772,10 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     DistrictChart = NewChart;
     MinimapBuildingLod = LoadHudTexture(FPaths::Combine(Folder,TEXT("minimap-lod.png")));
     DistrictFolder = NewFolder;
+    if (Candidate.authoredShotFloors) {
+        constexpr uint8 ShotFloorRule=1;
+        CollisionHash.Update(&ShotFloorRule,sizeof(ShotFloorRule));
+    }
     CollisionHash.Final();
     FSHAHash Digest;
     CollisionHash.GetHash(Digest.Hash);
@@ -701,13 +784,15 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder) {
     Pin.loadedLon=metadata.loadedLon;
     Pin.appearance=std::move(metadata.appearance);
     if (Pin.hasLoadedLocation()) Pin.centerOn(Pin.loadedLat,Pin.loadedLon);
-    PinService.districts.installed(*NewFolder);
-    PreferredMapMode=preferred;
+    if (!BuilderStage) {
+        PinService.districts.installed(*NewFolder);
+        PreferredMapMode=preferred;
+    }
     Game = std::move(Candidate);
     ConfigureGardenReflections(DistrictCamera, Game.mapKind);
     Game.setLoadout(Room.LocalLoadout());
     Game.onElimination=[this](const district::Round& source,const district::Elimination& e) {
-        if (&source==&Game)
+        if (&source==&Game && (!Game.builderStage || Game.mapKind==district::MapKind::Cast))
             Profiles.Record(Room.Stage==ERoomStage::Offline ? 0 : Room.LocalId,e.killer,e.victim,e.weapon,e.victimWeapon);
     };
     if (!DistrictSky) DistrictSky=W->SpawnActor<ADistrictSky>();
@@ -1148,7 +1233,7 @@ void AMapwarController::SwitchInput() {
     ScopedLife = INDEX_NONE;
     Bindings.Close();
     if (Game.screen!=district::Screen::Play) NoxVoiceOpen=false;
-    bShowMouseCursor = Game.screen != district::Screen::Play || NoxVoiceOpen;
+    bShowMouseCursor = Game.screen != district::Screen::Play || NoxVoiceOpen || (Builder && Builder->ShowsCursor());
     if (bShowMouseCursor) {
         FInputModeGameAndUI Mode;
         Mode.SetHideCursorDuringCapture(false);
@@ -1201,7 +1286,7 @@ bool AMapwarController::InputKey(const FInputKeyEventArgs& Params) {
 #if !UE_BUILD_SHIPPING
     // Development packages also ship UE debug shortcuts (e.g. F2 changes the view mode).
     // A key assigned to gameplay must keep its normal key state without executing that command.
-    if (PlayerInput && !Params.Key.IsAnalog() && (MouseSettings.opened ||
+    if (PlayerInput && !Params.Key.IsAnalog() && (Builder || MouseSettings.opened ||
         (Game.screen==district::Screen::Play && Bindings.Uses(Params.Key)))) {
         TArray<int,TInlineAllocator<4>> Disabled;
         for (int i=0;i<PlayerInput->DebugExecBindings.Num();++i) {
@@ -1327,13 +1412,13 @@ void AMapwarController::UpdateCamera() {
     const FVector Follow=ChaseView && !Zoom ? World(district::chaseEye(Game,ViewYaw,Direction)) : World(Game.player);
     const bool Chase=FVector::DistSquared(Follow,World(Game.player))>42.f*42.f;
     if (Play && CollisionView) DrawCollisionView(Chase);
-    HandMarker->SetActorHiddenInGame(Zoom || !Play || Chase || LookBack);
+    HandMarker->SetActorHiddenInGame(Builder || Zoom || !Play || Chase || LookBack);
     LocalBody->SetActorHiddenInGame(!Chase);
     motion::Input state;
     state.weapon=Game.weapon;
     state.flying=Game.flying;state.secondJump=Game.usedAirJump;state.spinning=Game.spinning;
     state.heavySwing=Game.heavySwing;
-    state.zoom=Zoom;state.trigger=Play && (TriggerHeld || (Game.weapon==district::Weapon::Spade && Bindings.Down(*this,EPlayAction::Zoom)));state.sprint=Play && Bindings.Down(*this,EPlayAction::Sprint);
+    state.zoom=Zoom;state.trigger=Play && !Builder && (TriggerHeld || (Game.weapon==district::Weapon::Spade && Bindings.Down(*this,EPlayAction::Zoom)));state.sprint=Play && Bindings.Down(*this,EPlayAction::Sprint);
     state.pitch=Game.pitch;state.vertical=Game.verticalSpeed;state.shots=Room.VisualShots(Game);
     state.delayedRespawn=district::teamMode(Game.mode);
     state.health=Game.health;state.life=Game.respawns;state.hitSide=Game.hitSide;
@@ -1516,8 +1601,10 @@ bool AMapwarController::LobbyInput(float X,float Y,bool Click) {
         if (press(EKeys::Escape) || hit(menu::closeLocation)) LobbyPanel=Panel::None;
         else if (edit && (press(EKeys::N) || hit(menu::workshopLocation) || press(EKeys::G) || hit(menu::scanLocation) ||
                           press(EKeys::E) || hit(menu::expoLocation) || press(EKeys::H) || hit(menu::apartmentLocation) ||
-                          press(EKeys::F) || hit(menu::factoryLocation) || press(EKeys::J) || hit(menu::gardenLocation))) {
-            const auto selected=(press(EKeys::J) || hit(menu::gardenLocation)) ? district::MapKind::FountainGarden :
+                          press(EKeys::F) || hit(menu::factoryLocation) || press(EKeys::J) || hit(menu::gardenLocation) ||
+                          press(EKeys::L) || hit(menu::castLocation))) {
+            const auto selected=(press(EKeys::L) || hit(menu::castLocation)) ? district::MapKind::Cast :
+                (press(EKeys::J) || hit(menu::gardenLocation)) ? district::MapKind::FountainGarden :
                 (press(EKeys::F) || hit(menu::factoryLocation)) ? district::MapKind::Factory :
                 (press(EKeys::H) || hit(menu::apartmentLocation)) ? district::MapKind::Apartment :
                 (press(EKeys::E) || hit(menu::expoLocation)) ? district::MapKind::OsakaExpo :
@@ -1807,6 +1894,11 @@ void AMapwarController::PlayerTick(float Dt) {
     MenuPointer = FVector2D(MX, MY);
     const double now=FPlatformTime::Seconds();
     if (now>=NextProfileFlush) {Profiles.Flush(); NextProfileFlush=now+2.;}
+    if (Builder) {
+        Builder->Tick(*this,Dt,MX,MY,Click);
+        if (Builder->IsClosed()) { Builder.Reset(); SwitchInput(); }
+        return;
+    }
     if (Before==Screen::Start && !EquipmentOpen && !MouseSettings.opened && LoadError.IsEmpty() && ProfileInput(MX,MY,Click)) return;
     const bool AtStart = Before == Screen::Start;
     if ((AtStart || Before==Screen::Map) && LoadError.IsEmpty()) {
@@ -2013,7 +2105,7 @@ void AMapwarHUD::DrawHUD() {
         ++FramesInSample;
         const double elapsed=now-FrameSampleStart;
         if (elapsed>=.5) {
-            FrameRateText=FString::Printf(TEXT("%d FPS"),FMath::RoundToInt(FramesInSample/elapsed));
+            FrameRateText=FString::Printf(TEXT("%d FPS"),int(FMath::RoundToInt(FramesInSample/elapsed)));
             FrameSampleStart=now;
             FramesInSample=0;
         }
@@ -2048,7 +2140,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         [&](menu::Rect r,menu::Ink c) { Box(r.x,r.y,r.w,r.h,Palette[int(c)]); },
         [&](float l,float t,float size,const char* str,menu::Ink c) {
             if (noText) return;
-            if ((G.screen==Screen::Start || G.screen==Screen::Result || PC->EquipmentOpen) && PC->RoomFont) {
+            if ((G.screen==Screen::Start || G.screen==Screen::Result || PC->EquipmentOpen || PC->Builder) && PC->RoomFont) {
                 auto Font=PC->RoomFont->GetLegacySlateFontInfo();
                 Font.Size*=size*S/21.f;
                 FCanvasTextItem Item(FVector2D(X+l*S,Y+t*S),FText::FromString(UTF8_TO_TCHAR(str)),Font,Palette[int(c)]);
@@ -2087,6 +2179,10 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         if (G.screen==Screen::Play && !PC->MouseSettings.opened) PC->WeaponFeedback.draw(UI);
         PC->MenuFeedback.draw(UI);
     };
+    if (PC->Builder) {
+        PC->Builder->Draw(*this,*PC,UI,S,X,Y);
+        return;
+    }
     if (!PC->LoadError.IsEmpty()) {
         DrawRect(Ink, 0, 0, W, H);
         UI.symbol({60,170,84,84},menu::Glyph::Warning,menu::Ink::Orange);
@@ -2199,6 +2295,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         if (kind==district::MapKind::ScanRoom) location=TEXT("スキャンルーム");
         if (kind==district::MapKind::Apartment) location=UTF8_TO_TCHAR(menu::apartmentName);
         if (kind==district::MapKind::Factory) location=UTF8_TO_TCHAR(menu::factoryName);
+        if (kind==district::MapKind::Cast) location=UTF8_TO_TCHAR(menu::castName);
         if (kind==district::MapKind::FountainGarden) location=UTF8_TO_TCHAR(menu::gardenName);
         if (kind==district::MapKind::OsakaExpo) location=TEXT("大阪・関西万博（夢洲）");
         const bool ready=solo || room.DistrictsReady();
@@ -2251,6 +2348,8 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
     }
     const bool scoped=PC->IsRifleScoped();
     if (G.battle()) DrawPlayerMarkers(PC,S);
+    if (G.mode==district::Mode::Sabotage) DrawScanMarks(PC,S);
+    else ScanStartedAt=ScanSince=-1;
     if (scoped) DrawRifleScope(PC->ScopeLens,PC->ScopeFocus(),G.timeToNextShot()<=0);
     else if (!PC->IsLookingBack()) DrawWeaponReticle(G);
     if (G.battle() && !G.impacts.empty()) {
@@ -2278,7 +2377,11 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         Tri.V2_Pos = {X+C.x*S,Y+C.y*S};
         Tri.V0_Color = Tri.V1_Color = Tri.V2_Color = Palette[int(Color)];
         Canvas->K2_DrawTriangle(nullptr,{Tri});
-    },district::overlay::partyMap(G,PC->Room,Canvas));
+    },[&] {
+        auto Party=district::overlay::partyMap(G,PC->Room,Canvas);
+        Party.scanPulse=district::overlay::scanMarkAlpha(ScanSince)>0;
+        return Party;
+    }());
     if (G.battle()) DrawBattleOverlay(PC,UI);
     DrawNoxVoice(PC,UI);
 }

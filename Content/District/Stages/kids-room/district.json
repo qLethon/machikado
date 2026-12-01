@@ -1,0 +1,96 @@
+{
+  "name": "子供部屋のプレイマット",
+  "playable_metres": [
+    60.0,
+    50.0
+  ],
+  "hazards": [],
+  "jump_pads": [],
+  "stage": {
+    "id": "kids-room",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -30.0,
+            -25.0
+          ],
+          [
+            30.0,
+            -25.0
+          ],
+          [
+            30.0,
+            25.0
+          ],
+          [
+            -30.0,
+            25.0
+          ]
+        ],
+        "z": 0.6
+      }
+    ],
+    "boundary": "wall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -30.0,
+            -25.0
+          ],
+          [
+            30.0,
+            -25.0
+          ],
+          [
+            30.0,
+            25.0
+          ],
+          [
+            -30.0,
+            25.0
+          ]
+        ],
+        "z": 0.6
+      }
+    ],
+    "grid_cells": 117,
+    "materials": {
+      "floor": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 25.0
+      },
+      "wall": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 25.0
+      },
+      "ceiling": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 50.0
+      },
+      "view": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 1.0
+      },
+      "frame": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 25.0
+      },
+      "curtain": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 10.0
+      },
+      "edge": {
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 12.0
+      },
+      "mat@walk": {
+        "sheet": "Facades/Kannai_7.jpg",
+        "tile_m": 1.0
+      }
+    }
+  },
+  "lighting": "indoor_day",
+  "concept": "Tools/Art/Stages/Concepts/kids-room.png"
+}

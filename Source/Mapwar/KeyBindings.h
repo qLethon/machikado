@@ -6,7 +6,7 @@
 class APlayerController;
 enum class EPlayAction {
     Forward, Back, Left, Right, Sprint, Jump, Crouch, View, LookBack, ExploreFlight, Scoreboard, CollisionView, Fire, Zoom, Reload,
-    PreviousWeapon, Weapon1, Weapon2, Weapon3, Weapon4, Weapon5, Weapon6, Weapon7, Voice, Count
+    PreviousWeapon, Weapon1, Weapon2, Weapon3, Weapon4, Weapon5, Weapon6, Weapon7, Voice, BuilderCursor, Count
 };
 
 struct FMapwarBindings {

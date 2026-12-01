@@ -1,0 +1,105 @@
+{
+  "name": "大型の組立作業台",
+  "playable_metres": [
+    180.0,
+    105.0
+  ],
+  "hazards": [
+    {
+      "min": [
+        -140.0,
+        -114.99999999999999,
+        -20.0
+      ],
+      "max": [
+        140.0,
+        114.99999999999999,
+        0.5
+      ],
+      "damage": 9999
+    }
+  ],
+  "jump_pads": [],
+  "stage": {
+    "id": "assembly-table",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -90.0,
+            -52.5
+          ],
+          [
+            90.0,
+            -52.5
+          ],
+          [
+            90.0,
+            52.5
+          ],
+          [
+            -90.0,
+            52.5
+          ]
+        ],
+        "z": 45.0
+      }
+    ],
+    "boundary": "fall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -90.0,
+            -52.5
+          ],
+          [
+            90.0,
+            -52.5
+          ],
+          [
+            90.0,
+            52.5
+          ],
+          [
+            -90.0,
+            52.5
+          ]
+        ],
+        "z": 45.0
+      }
+    ],
+    "grid_cells": 167,
+    "materials": {
+      "floor": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 25.0
+      },
+      "wall": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 25.0
+      },
+      "ceiling": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 50.0
+      },
+      "view": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 1.0
+      },
+      "frame": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 25.0
+      },
+      "curtain": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 10.0
+      },
+      "deck@walk": {
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 37.5
+      }
+    }
+  },
+  "lighting": "indoor_day"
+}

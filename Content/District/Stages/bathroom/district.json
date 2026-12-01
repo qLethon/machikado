@@ -1,0 +1,219 @@
+{
+  "name": "洗面台とお風呂",
+  "playable_metres": [
+    50.0,
+    25.0
+  ],
+  "hazards": [
+    {
+      "min": [
+        -31.0,
+        -41.0,
+        -20
+      ],
+      "max": [
+        31.0,
+        -14.0,
+        21.0
+      ],
+      "damage": 9999
+    },
+    {
+      "min": [
+        -60.0,
+        -45.0,
+        -20.0
+      ],
+      "max": [
+        60.0,
+        45.0,
+        0.5
+      ],
+      "damage": 9999
+    }
+  ],
+  "jump_pads": [],
+  "stage": {
+    "id": "bathroom",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -25.0,
+            20.0
+          ],
+          [
+            25.0,
+            20.0
+          ],
+          [
+            25.0,
+            45.0
+          ],
+          [
+            -25.0,
+            45.0
+          ]
+        ],
+        "z": 42.5
+      }
+    ],
+    "boundary": "fall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -25.0,
+            20.0
+          ],
+          [
+            25.0,
+            20.0
+          ],
+          [
+            25.0,
+            45.0
+          ],
+          [
+            -25.0,
+            45.0
+          ]
+        ],
+        "z": 42.5
+      },
+      {
+        "polygon": [
+          [
+            -35.0,
+            -45.0
+          ],
+          [
+            35.0,
+            -45.0
+          ],
+          [
+            35.0,
+            -41.0
+          ],
+          [
+            -35.0,
+            -41.0
+          ]
+        ],
+        "z": 27.500000000000004
+      },
+      {
+        "polygon": [
+          [
+            -35.0,
+            -14.0
+          ],
+          [
+            35.0,
+            -14.0
+          ],
+          [
+            35.0,
+            -10.0
+          ],
+          [
+            -35.0,
+            -10.0
+          ]
+        ],
+        "z": 27.500000000000004
+      },
+      {
+        "polygon": [
+          [
+            -35.0,
+            -41.0
+          ],
+          [
+            -31.0,
+            -41.0
+          ],
+          [
+            -31.0,
+            -14.0
+          ],
+          [
+            -35.0,
+            -14.0
+          ]
+        ],
+        "z": 27.500000000000004
+      },
+      {
+        "polygon": [
+          [
+            31.0,
+            -41.0
+          ],
+          [
+            35.0,
+            -41.0
+          ],
+          [
+            35.0,
+            -14.0
+          ],
+          [
+            31.0,
+            -14.0
+          ]
+        ],
+        "z": 27.500000000000004
+      }
+    ],
+    "grid_cells": 97,
+    "materials": {
+      "floor": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 20.0
+      },
+      "wall": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 25.0
+      },
+      "ceiling": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 50.0
+      },
+      "view": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 1.0
+      },
+      "frame": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 25.0
+      },
+      "counter": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 25.0
+      },
+      "cabinet": {
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 12.5
+      },
+      "tub": {
+        "sheet": "Facades/Kannai_7.jpg",
+        "tile_m": 10.0
+      },
+      "water": {
+        "sheet": "Facades/Kannai_8.jpg",
+        "tile_m": 15.0
+      },
+      "counter@walk": {
+        "sheet": "Facades/Kannai_9.jpg",
+        "tile_m": 25.0
+      },
+      "tub@walk": {
+        "sheet": "Facades/Kannai_10.jpg",
+        "tile_m": 10.0
+      }
+    }
+  },
+  "lighting": "indoor_day",
+  "concept": "Tools/Art/Stages/Concepts/bathroom.png"
+}

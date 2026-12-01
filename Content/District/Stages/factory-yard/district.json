@@ -1,0 +1,80 @@
+{
+  "name": "工場の裏手",
+  "playable_metres": [
+    100.0,
+    80.0
+  ],
+  "hazards": [],
+  "jump_pads": [],
+  "stage": {
+    "id": "factory-yard",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -50,
+            -40
+          ],
+          [
+            50,
+            -40
+          ],
+          [
+            50,
+            40
+          ],
+          [
+            -50,
+            40
+          ]
+        ],
+        "z": 0.0
+      }
+    ],
+    "boundary": "wall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -50,
+            -40
+          ],
+          [
+            50,
+            -40
+          ],
+          [
+            50,
+            40
+          ],
+          [
+            -50,
+            40
+          ]
+        ],
+        "z": 0.0
+      }
+    ],
+    "grid_cells": 62,
+    "materials": {
+      "yard": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 20.0
+      },
+      "brick": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 10.0
+      },
+      "coping": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 10.0
+      },
+      "yard@walk": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 20.0
+      }
+    }
+  },
+  "lighting": "outdoor_day",
+  "concept": "Tools/Art/Stages/Concepts/factory-yard.png"
+}

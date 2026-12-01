@@ -11,8 +11,10 @@ inline constexpr char gameTitle[] = "街角トリガー";
 inline constexpr char apartmentName[] = "おちゃづけ・イン・ザ・ハウス";
 inline constexpr char factoryName[] = "トイキャスト工場";
 inline constexpr char gardenName[] = "泉の宮廷庭園";
+inline constexpr char castName[] = "キャスト";
 inline const char* teamArenaName(district::MapKind kind) {
     if (kind==district::MapKind::FountainGarden) return gardenName;
+    if (kind==district::MapKind::Cast) return castName;
     if (kind==district::MapKind::NightWorkshop) return "真夜中の天文室";
     return kind==district::MapKind::Factory ? factoryName : apartmentName;
 }
@@ -33,7 +35,7 @@ enum class Glyph { None,Play,Solo,Host,Join,Back,Exit,Check,Close,Settings,Equip
                    Trophy,Medal,Coin,Experience,Accuracy,Headshot,Skull,Keyboard,Monitor,Cursor,Blur,
                    Infinity,Save,Trash,Plus,Minus,Upload,Download,Folder,Network,Pause,Pointer,
                    Photo,Road,Terrain,Building,Compass,Expand,Fly,Facade,ZoomIn,ZoomOut,Sun,Moon,
-                   Warning,ArrowUp,ArrowDown,Crouch,LookBack,Swap,EyeClosed,Radar,Fountain };
+                   Warning,ArrowUp,ArrowDown,Crouch,LookBack,Swap,EyeClosed,Radar,Fountain,Antenna };
 enum class LobbyPanel { None, Rules, Character, Location, Members };
 enum class GraphicsOption { IndirectLight, Reflections, CloudShadow, AntiAliasing, Count };
 enum class GraphicsQuality { Auto, Low, High };
@@ -61,9 +63,10 @@ constexpr LobbyControls standardLobby{changeRules,changeCharacter,changeLocation
 constexpr LobbyControls teamLobby{{80,125,362,58},{459,125,362,58},{838,125,362,58},{950,61,250,44}};
 constexpr Rect redRoster{80,202,550,286}, blueRoster{650,202,550,286}, autoTeam{80,509,220,42};
 constexpr Rect closeCharacters{1042,125,134,39}, closePanel{752,187,122,39}, applyRules{406,503,468,48};
-constexpr Rect defaultLocation{52,304,386,39}, worldMap{52,347,386,39}, workshopLocation{52,390,386,39},
-               scanLocation{52,433,386,39}, expoLocation{52,476,386,39}, apartmentLocation{52,519,386,39},
-               factoryLocation{52,562,386,39}, gardenLocation{52,605,386,39}, closeLocation{52,650,386,40};
+constexpr Rect defaultLocation{52,296,386,36}, worldMap{52,335,386,36}, workshopLocation{52,374,386,36},
+               scanLocation{52,413,386,36}, expoLocation{52,452,386,36}, apartmentLocation{52,491,386,36},
+               factoryLocation{52,530,386,36}, gardenLocation{52,569,386,36}, castLocation{52,608,386,36},
+               closeLocation{52,652,386,40};
 inline Rect characterCard(int index) { return {104.f+363.f*index,190,346,350}; }
 constexpr Rect rifleToggle{514,126,220,52}, rifleHold{746,126,234,52};
 constexpr Rect slower{514,274,42,42}, faster{938,274,42,42}, sensitivityTrack{570,274,354,42};
@@ -96,7 +99,8 @@ inline Glyph actionGlyph(EPlayAction a) {
     case A::View:return Glyph::View;case A::LookBack:return Glyph::LookBack;case A::ExploreFlight:return Glyph::Fly;
     case A::Scoreboard:return Glyph::Trophy;case A::CollisionView:return Glyph::Building;
     case A::Fire:return Glyph::Target;case A::Zoom:return Glyph::Search;case A::Reload:return Glyph::Reload;
-    case A::PreviousWeapon:return Glyph::Swap;case A::Voice:return Glyph::Sound;default:return Glyph::Equipment;
+    case A::PreviousWeapon:return Glyph::Swap;case A::Voice:return Glyph::Sound;
+    case A::BuilderCursor:return Glyph::Cursor;default:return Glyph::Equipment;
     }
 }
 constexpr Rect paste{52,407,386,54}, back{52,477,386,50};
@@ -403,9 +407,10 @@ struct Canvas {
         const bool apartment=kind==district::MapKind::Apartment;
         const bool factory=kind==district::MapKind::Factory;
         const bool garden=kind==district::MapKind::FountainGarden;
+        const bool cast=kind==district::MapKind::Cast;
         text(52,243,20,workshop ? "真夜中の天文室　96 m × 96 m" : scan ? "スキャンルーム" :
              expo ? "大阪・関西万博　2 km × 2 km" : apartment ? apartmentName : factory ? "トイキャスト工場　96 m × 64 m" :
-             garden ? "泉の宮廷庭園　96 m × 64 m" : "地図をクリックして出発地点を選択",Ink::Paper);
+             garden ? "泉の宮廷庭園　96 m × 64 m" : cast ? "キャスト（ビルダー製）" : "地図をクリックして出発地点を選択",Ink::Paper);
         if (expo) text(52,278,15,"出典　国土交通省 PLATEAU（2025年度）・非営利利用",Ink::Muted);
         if (editable) {
             action(defaultLocation,teamGates ? Glyph::Check : Glyph::Play,teamGates ? "このマップを選ぶ" : "ここから出発","Enter",Style::Primary);
@@ -416,6 +421,7 @@ struct Canvas {
             action(apartmentLocation,apartment ? Glyph::City : Glyph::House,apartment ? "横浜・関内" : "おちゃづけの部屋","H");
             action(factoryLocation,factory ? Glyph::City : Glyph::Building,factory ? "横浜・関内" : factoryName,"F");
             action(gardenLocation,garden ? Glyph::City : Glyph::Fountain,garden ? "横浜・関内" : gardenName,"J");
+            action(castLocation,cast ? Glyph::City : Glyph::Antenna,cast ? "横浜・関内" : castName,"L");
         }
         action(closeLocation,Glyph::Back,"戻る","Esc",Style::Quiet);
     }

@@ -20,6 +20,7 @@ struct Pen {
     FVector2D p(float x,float y) const { return origin+FVector2D(x,y)*size; }
     void line(float x,float y,float xx,float yy,float width=.055f) const {
         FCanvasLineItem item(p(x,y),p(xx,yy));item.SetColor(color);item.LineThickness=FMath::Max(1.f,width*size);
+        item.BlendMode=SE_BLEND_Translucent; // faded glyphs keep their alpha
         canvas->DrawItem(item);
     }
     void fill(std::initializer_list<FVector2D> points) const {
@@ -257,6 +258,17 @@ void glyph(UCanvas* canvas,menu::Rect area,menu::Glyph glyph,FLinearColor color,
         p.line(.5f,.08f,.5f,.56f);p.line(.16f,.51f,.84f,.51f);
         p.fill({{.16f,.51f},{.84f,.51f},{.69f,.66f},{.31f,.66f}});
         p.line(.5f,.65f,.5f,.84f,.09f);p.line(.24f,.86f,.76f,.86f,.08f);break;
+    case G::Antenna: {
+        // Parabolic dish facing up-right: filled bowl, feed arm to the focus, mast and foot.
+        constexpr float cx=.40f,cy=.50f,ax=.7071f,ay=-.7071f,bx=.7071f,by=.7071f,half=.34f,deep=.30f;
+        auto rim=[&](float s) {
+            const float depth=deep*(1-(s/half)*(s/half));
+            return FVector2D(cx+bx*s-ax*depth,cy+by*s-ay*depth);
+        };
+        for (int i=0;i<16;++i) p.fill({FVector2D(cx,cy),rim(-half+2*half*i/16),rim(-half+2*half*(i+1)/16)});
+        p.line(cx,cy,cx+ax*.26f,cy+ay*.26f,.07f);p.dot(cx+ax*.29f,cy+ay*.29f,.07f);
+        p.line(cx-ax*deep,cy-ay*deep,.44f,.86f,.09f);p.line(.24f,.88f,.66f,.88f,.10f);break;
+    }
     case G::Globe: p.circle(.5f,.5f,.38f);p.arc(.5f,.5f,.21f,0,360);p.line(.12f,.5f,.88f,.5f);p.line(.22f,.30f,.78f,.30f);p.line(.22f,.70f,.78f,.70f);break;
     case G::Flag: p.line(.24f,.90f,.24f,.12f);p.fill({{.25f,.14f},{.83f,.14f},{.65f,.35f},{.83f,.55f},{.25f,.55f}});break;
     case G::Trophy: p.line(.27f,.15f,.73f,.15f);p.line(.27f,.15f,.27f,.34f);p.line(.73f,.15f,.73f,.34f);p.arc(.5f,.34f,.23f,0,180,.09f);p.arc(.25f,.27f,.15f,90,180);p.arc(.75f,.27f,.15f,270,180);p.line(.5f,.58f,.5f,.82f,.09f);p.line(.28f,.85f,.72f,.85f,.09f);break;

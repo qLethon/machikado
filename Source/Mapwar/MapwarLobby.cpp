@@ -418,6 +418,11 @@ void AMapwarHUD::DrawBattleOverlay(AMapwarController* PC,const menu::Canvas& UI)
         UI.box({x,y,330,29},menu::Ink::Glass);
         const bool self=it->killer==it->victim;
         UI.text(x+11,y+3,16,CompactName(name(it->killer),14).c_str(),it->killer==local ? (self ? menu::Ink::Orange : menu::Ink::Mint) : menu::Ink::Paper);
+        if (it->hazard) {  // A fall reads as a downward arrow, not the weapon that was held.
+            UI.symbol({x+145,y+3,24,23},menu::Glyph::ArrowDown,menu::Ink::Orange);
+            UI.text(x+206,y+3,16,"落下",it->victim==local ? menu::Ink::Orange : menu::Ink::Paper);
+            continue;
+        }
         UI.icon({x+133,y+3,48,23},int(it->weapon),menu::Ink::Muted);
         if (it->headshot && !self) DrawKillHeadshotMark(x+193,y+14.5f);
         UI.text(x+206,y+3,16,self ? "自爆" : CompactName(name(it->victim),14).c_str(),it->victim==local ? menu::Ink::Orange : menu::Ink::Paper);

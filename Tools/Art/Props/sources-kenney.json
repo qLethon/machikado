@@ -1,0 +1,72 @@
+{
+  "brick-kit": {
+    "page": "https://kenney.nl/assets/brick-kit",
+    "author": "Kenney (www.kenney.nl)",
+    "license": "CC0 1.0",
+    "license_file": "License.txt",
+    "license_file_states_cc0": true,
+    "retrieved": "2026-12-01",
+    "retrieved_by": "https://kenney.nl/assets/brick-kit",
+    "archive": "brick-kit.zip",
+    "archive_bytes": 4668567,
+    "archive_md5": "6c4972c70141e3ca22389ea087637724",
+    "glb_models": 296,
+    "modifications": "none yet; converted for the map builder by Tools/Art/Props"
+  },
+  "city-kit-commercial": {
+    "page": "https://kenney.nl/assets/city-kit-commercial",
+    "author": "Kenney (www.kenney.nl)",
+    "license": "CC0 1.0",
+    "license_file": "License.txt",
+    "license_file_states_cc0": true,
+    "retrieved": "2026-11-30",
+    "retrieved_by": "manual download from the kit page",
+    "archive": "kenney_city-kit-commercial_2.1.zip",
+    "archive_bytes": 4096974,
+    "archive_md5": "65ed30007c8d7f7adab01f9adf0a59f4",
+    "glb_models": 41,
+    "modifications": "none yet; converted for the map builder by Tools/Art/Props"
+  },
+  "food-kit": {
+    "page": "https://kenney.nl/assets/food-kit",
+    "author": "Kenney (www.kenney.nl)",
+    "license": "CC0 1.0",
+    "license_file": "License.txt",
+    "license_file_states_cc0": true,
+    "retrieved": "2026-12-01",
+    "retrieved_by": "https://opengameart.org/content/food-kit",
+    "archive": "food-kit.zip",
+    "archive_bytes": 4606270,
+    "archive_md5": "6ecac053943ce08490ffbdfc6973d261",
+    "glb_models": 200,
+    "modifications": "none yet; converted for the map builder by Tools/Art/Props"
+  },
+  "furniture-kit": {
+    "page": "https://kenney.nl/assets/furniture-kit",
+    "author": "Kenney (www.kenney.nl)",
+    "license": "CC0 1.0",
+    "license_file": "License.txt",
+    "license_file_states_cc0": true,
+    "retrieved": "2026-12-01",
+    "retrieved_by": "https://kenney.nl/assets/furniture-kit",
+    "archive": "furniture-kit.zip",
+    "archive_bytes": 5130729,
+    "archive_md5": "2c67ba2886fb25eeb10b4c01f62cc2d6",
+    "glb_models": 140,
+    "modifications": "none yet; converted for the map builder by Tools/Art/Props"
+  },
+  "toy-car-kit": {
+    "page": "https://kenney.nl/assets/toy-car-kit",
+    "author": "Kenney (www.kenney.nl)",
+    "license": "CC0 1.0",
+    "license_file": "License.txt",
+    "license_file_states_cc0": true,
+    "retrieved": "2026-12-01",
+    "retrieved_by": "https://opengameart.org/content/toy-car-kit",
+    "archive": "toy-car-kit.zip",
+    "archive_bytes": 3365801,
+    "archive_md5": "3babf97e4fa3881f0d6d4bc325e982c5",
+    "glb_models": 106,
+    "modifications": "none yet; converted for the map builder by Tools/Art/Props"
+  }
+}

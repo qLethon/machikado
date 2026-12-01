@@ -143,6 +143,7 @@ if ($ArchiveName) {
         Select-String -Pattern '^\s*SecurityToken\s*=\s*[^\s;]+' -List
     if ($privateConfig) { throw 'An editor-generated security token is present in the project configuration. Stopping before archive.' }
     $candidate = Join-Path $stage 'Windows'
+    & (Join-Path $PSScriptRoot 'assert_game_catalog.ps1') -WindowsFolder $candidate -UnrealPak (Join-Path $engine 'Engine/Binaries/Win64/UnrealPak.exe')
     & (Join-Path $root 'Tools/Test/test_game.ps1') -WindowsFolder $candidate -District $District -RoomTest:$RoomTest -GameArgs "-MapwarExpectedVersion=$gameVersion"
     # Archive the tested stage without running the compiler, cooker or staging again.
     $archiveRoot = $archive

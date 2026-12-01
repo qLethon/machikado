@@ -1,0 +1,545 @@
+{
+  "version": 1,
+  "props": {
+    "desk-kit-cookie-small": {
+      "name": "クッキーの箱・小",
+      "role": "container",
+      "size_m": [
+        1.25,
+        0.82,
+        0.46
+      ],
+      "shape": "box"
+    },
+    "desk-kit-cookie-medium": {
+      "name": "クッキーの箱・中",
+      "role": "container",
+      "size_m": [
+        2.7,
+        1.75,
+        0.92
+      ],
+      "shape": "box"
+    },
+    "desk-kit-cookie-large": {
+      "name": "クッキーの箱・大",
+      "role": "container",
+      "size_m": [
+        4.6,
+        2.9,
+        1.45
+      ],
+      "shape": "box"
+    },
+    "desk-kit-chocolate-small": {
+      "name": "チョコの箱・小",
+      "role": "container",
+      "size_m": [
+        1.1,
+        0.7,
+        0.3
+      ],
+      "shape": "box"
+    },
+    "desk-kit-chocolate-medium": {
+      "name": "チョコの箱・中",
+      "role": "container",
+      "size_m": [
+        2.25,
+        1.4,
+        0.54
+      ],
+      "shape": "box"
+    },
+    "desk-kit-chocolate-large": {
+      "name": "チョコの箱・大",
+      "role": "container",
+      "size_m": [
+        4.15,
+        2.5,
+        1.02
+      ],
+      "shape": "box"
+    },
+    "desk-kit-candy-small": {
+      "name": "キャンディの箱・小",
+      "role": "container",
+      "size_m": [
+        0.9,
+        0.9,
+        0.9
+      ],
+      "shape": "box"
+    },
+    "desk-kit-candy-medium": {
+      "name": "キャンディの箱・中",
+      "role": "container",
+      "size_m": [
+        1.65,
+        1.65,
+        1.65
+      ],
+      "shape": "box"
+    },
+    "desk-kit-candy-large": {
+      "name": "キャンディの箱・大",
+      "role": "container",
+      "size_m": [
+        2.5,
+        2.5,
+        2.5
+      ],
+      "shape": "box"
+    },
+    "desk-kit-cracker-small": {
+      "name": "クラッカーの箱・小",
+      "role": "container",
+      "size_m": [
+        1.1,
+        0.6,
+        1.38
+      ],
+      "shape": "box"
+    },
+    "desk-kit-cracker-medium": {
+      "name": "クラッカーの箱・中",
+      "role": "container",
+      "size_m": [
+        1.9,
+        1.02,
+        2.45
+      ],
+      "shape": "box"
+    },
+    "desk-kit-cracker-large": {
+      "name": "クラッカーの箱・大",
+      "role": "container",
+      "size_m": [
+        2.85,
+        1.45,
+        3.65
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tool-small": {
+      "name": "工具箱・小",
+      "role": "container",
+      "size_m": [
+        1.85,
+        0.92,
+        0.65
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tool-medium": {
+      "name": "工具箱・中",
+      "role": "container",
+      "size_m": [
+        3.65,
+        1.75,
+        1.24
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tool-large": {
+      "name": "工具箱・大",
+      "role": "container",
+      "size_m": [
+        6.1,
+        2.9,
+        2.05
+      ],
+      "shape": "box"
+    },
+    "desk-kit-parts-small": {
+      "name": "部品ケース・小",
+      "role": "container",
+      "size_m": [
+        1.15,
+        0.8,
+        0.28
+      ],
+      "shape": "box"
+    },
+    "desk-kit-parts-medium": {
+      "name": "部品ケース・中",
+      "role": "container",
+      "size_m": [
+        2.15,
+        1.5,
+        0.55
+      ],
+      "shape": "box"
+    },
+    "desk-kit-parts-large": {
+      "name": "部品ケース・大",
+      "role": "container",
+      "size_m": [
+        3.95,
+        2.55,
+        1.0
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tissue-small": {
+      "name": "ティッシュ箱・小",
+      "role": "container",
+      "size_m": [
+        1.2,
+        0.85,
+        0.52
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tissue-medium": {
+      "name": "ティッシュ箱・中",
+      "role": "container",
+      "size_m": [
+        2.55,
+        1.35,
+        0.75
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tissue-large": {
+      "name": "ティッシュ箱・大",
+      "role": "container",
+      "size_m": [
+        3.6,
+        2.02,
+        1.2
+      ],
+      "shape": "box"
+    },
+    "desk-kit-stationery-small": {
+      "name": "文具の箱・小",
+      "role": "container",
+      "size_m": [
+        1.6,
+        0.56,
+        0.35
+      ],
+      "shape": "box"
+    },
+    "desk-kit-stationery-medium": {
+      "name": "文具の箱・中",
+      "role": "container",
+      "size_m": [
+        2.85,
+        1.15,
+        0.59
+      ],
+      "shape": "box"
+    },
+    "desk-kit-stationery-large": {
+      "name": "文具の箱・大",
+      "role": "container",
+      "size_m": [
+        4.15,
+        1.8,
+        0.97
+      ],
+      "shape": "box"
+    },
+    "desk-kit-parcel-small": {
+      "name": "段ボール箱・小",
+      "role": "container",
+      "size_m": [
+        1.23,
+        1.23,
+        1.23
+      ],
+      "shape": "box"
+    },
+    "desk-kit-parcel-medium": {
+      "name": "段ボール箱・中",
+      "role": "container",
+      "size_m": [
+        2.25,
+        2.25,
+        2.25
+      ],
+      "shape": "box"
+    },
+    "desk-kit-parcel-large": {
+      "name": "段ボール箱・大",
+      "role": "container",
+      "size_m": [
+        3.55,
+        3.55,
+        3.55
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tea-small": {
+      "name": "紅茶の箱・小",
+      "role": "container",
+      "size_m": [
+        1.08,
+        0.72,
+        0.68
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tea-medium": {
+      "name": "紅茶の箱・中",
+      "role": "container",
+      "size_m": [
+        1.87,
+        1.14,
+        1.15
+      ],
+      "shape": "box"
+    },
+    "desk-kit-tea-large": {
+      "name": "紅茶の箱・大",
+      "role": "container",
+      "size_m": [
+        3.0,
+        1.75,
+        1.85
+      ],
+      "shape": "box"
+    },
+    "desk-kit-plywood-panel-small": {
+      "name": "合板の薄壁・小",
+      "role": "container",
+      "size_m": [
+        2.1,
+        0.14,
+        1.4
+      ],
+      "shape": "box"
+    },
+    "desk-kit-plywood-panel-medium": {
+      "name": "合板の薄壁・中",
+      "role": "container",
+      "size_m": [
+        4.2,
+        0.21,
+        2.7
+      ],
+      "shape": "box"
+    },
+    "desk-kit-plywood-panel-large": {
+      "name": "合板の薄壁・大",
+      "role": "container",
+      "size_m": [
+        7.2,
+        0.32,
+        4.2
+      ],
+      "shape": "box"
+    },
+    "desk-kit-plastic-panel-small": {
+      "name": "樹脂の仕切り板・小",
+      "role": "container",
+      "size_m": [
+        1.6,
+        0.12,
+        1.2
+      ],
+      "shape": "box"
+    },
+    "desk-kit-plastic-panel-medium": {
+      "name": "樹脂の仕切り板・中",
+      "role": "container",
+      "size_m": [
+        3.4,
+        0.19,
+        2.3
+      ],
+      "shape": "box"
+    },
+    "desk-kit-plastic-panel-large": {
+      "name": "樹脂の仕切り板・大",
+      "role": "container",
+      "size_m": [
+        5.8,
+        0.28,
+        3.5
+      ],
+      "shape": "box"
+    },
+    "desk-kit-steel-panel-small": {
+      "name": "鋼板の間仕切り・小",
+      "role": "container",
+      "size_m": [
+        1.8,
+        0.17,
+        1.8
+      ],
+      "shape": "box"
+    },
+    "desk-kit-steel-panel-medium": {
+      "name": "鋼板の間仕切り・中",
+      "role": "container",
+      "size_m": [
+        3.65,
+        0.25,
+        3.1
+      ],
+      "shape": "box"
+    },
+    "desk-kit-steel-panel-large": {
+      "name": "鋼板の間仕切り・大",
+      "role": "container",
+      "size_m": [
+        6.3,
+        0.36,
+        4.6
+      ],
+      "shape": "box"
+    },
+    "desk-kit-display-panel-small": {
+      "name": "厚紙の展示パネル・小",
+      "role": "container",
+      "size_m": [
+        1.5,
+        0.1,
+        1.3
+      ],
+      "shape": "box"
+    },
+    "desk-kit-display-panel-medium": {
+      "name": "厚紙の展示パネル・中",
+      "role": "container",
+      "size_m": [
+        3.0,
+        0.16,
+        2.6
+      ],
+      "shape": "box"
+    },
+    "desk-kit-display-panel-large": {
+      "name": "厚紙の展示パネル・大",
+      "role": "container",
+      "size_m": [
+        5.2,
+        0.24,
+        4.0
+      ],
+      "shape": "box"
+    },
+    "desk-kit-coffee-small": {
+      "name": "コーヒーカップ・小",
+      "role": "container",
+      "size_m": [
+        1.0,
+        1.0,
+        1.1
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-coffee-medium": {
+      "name": "コーヒーカップ・中",
+      "role": "container",
+      "size_m": [
+        1.35,
+        1.35,
+        1.65
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-coffee-large": {
+      "name": "コーヒーカップ・大",
+      "role": "container",
+      "size_m": [
+        1.75,
+        1.75,
+        2.35
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-soda-small": {
+      "name": "ソーダカップ・小",
+      "role": "container",
+      "size_m": [
+        1.05,
+        1.05,
+        1.18
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-soda-medium": {
+      "name": "ソーダカップ・中",
+      "role": "container",
+      "size_m": [
+        1.47,
+        1.47,
+        1.9
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-soda-large": {
+      "name": "ソーダカップ・大",
+      "role": "container",
+      "size_m": [
+        1.95,
+        1.95,
+        2.65
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-yogurt-small": {
+      "name": "ヨーグルトカップ・小",
+      "role": "container",
+      "size_m": [
+        1.05,
+        1.05,
+        0.75
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-yogurt-medium": {
+      "name": "ヨーグルトカップ・中",
+      "role": "container",
+      "size_m": [
+        1.5,
+        1.5,
+        1.1
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-yogurt-large": {
+      "name": "ヨーグルトカップ・大",
+      "role": "container",
+      "size_m": [
+        2.14,
+        2.14,
+        1.45
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-ice-small": {
+      "name": "アイスカップ・小",
+      "role": "container",
+      "size_m": [
+        1.19,
+        1.19,
+        0.73
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-ice-medium": {
+      "name": "アイスカップ・中",
+      "role": "container",
+      "size_m": [
+        1.69,
+        1.69,
+        1.03
+      ],
+      "shape": "cup"
+    },
+    "desk-kit-ice-large": {
+      "name": "アイスカップ・大",
+      "role": "container",
+      "size_m": [
+        2.37,
+        2.37,
+        1.28
+      ],
+      "shape": "cup"
+    }
+  }
+}

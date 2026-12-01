@@ -1,0 +1,176 @@
+[
+  {
+    "name": "地面",
+    "textures": [
+      {
+        "id": "ground-loam",
+        "name": "黒土"
+      },
+      {
+        "id": "ground-sand",
+        "name": "砂"
+      },
+      {
+        "id": "ground-clay",
+        "name": "赤土"
+      },
+      {
+        "id": "ground-grass",
+        "name": "芝生"
+      },
+      {
+        "id": "ground-moss",
+        "name": "苔"
+      },
+      {
+        "id": "ground-gravel",
+        "name": "砂利"
+      }
+    ]
+  },
+  {
+    "name": "石・舗装",
+    "textures": [
+      {
+        "id": "stone-concrete",
+        "name": "コンクリート"
+      },
+      {
+        "id": "stone-asphalt",
+        "name": "アスファルト"
+      },
+      {
+        "id": "stone-slate",
+        "name": "スレート"
+      },
+      {
+        "id": "stone-limestone",
+        "name": "石灰岩"
+      },
+      {
+        "id": "stone-pavers",
+        "name": "敷石"
+      },
+      {
+        "id": "stone-terrazzo",
+        "name": "テラゾー"
+      }
+    ]
+  },
+  {
+    "name": "木材",
+    "textures": [
+      {
+        "id": "wood-pine",
+        "name": "パイン材"
+      },
+      {
+        "id": "wood-oak",
+        "name": "オーク材"
+      },
+      {
+        "id": "wood-walnut",
+        "name": "ウォルナット"
+      },
+      {
+        "id": "wood-grey",
+        "name": "灰色の木板"
+      },
+      {
+        "id": "wood-white",
+        "name": "白塗りの板"
+      },
+      {
+        "id": "wood-plywood",
+        "name": "合板"
+      }
+    ]
+  },
+  {
+    "name": "壁・タイル",
+    "textures": [
+      {
+        "id": "wall-brick-red",
+        "name": "赤レンガ"
+      },
+      {
+        "id": "wall-brick-light",
+        "name": "白レンガ"
+      },
+      {
+        "id": "wall-plaster",
+        "name": "白い漆喰"
+      },
+      {
+        "id": "wall-tile-white",
+        "name": "白タイル"
+      },
+      {
+        "id": "wall-tile-blue",
+        "name": "青タイル"
+      },
+      {
+        "id": "wall-cinder",
+        "name": "コンクリートブロック"
+      }
+    ]
+  },
+  {
+    "name": "金属",
+    "textures": [
+      {
+        "id": "metal-steel",
+        "name": "鋼板"
+      },
+      {
+        "id": "metal-aluminum",
+        "name": "アルミ"
+      },
+      {
+        "id": "metal-rust",
+        "name": "錆びた鉄"
+      },
+      {
+        "id": "metal-diamond",
+        "name": "縞鋼板"
+      },
+      {
+        "id": "metal-corrugated",
+        "name": "波板"
+      },
+      {
+        "id": "metal-painted",
+        "name": "塗装鋼板"
+      }
+    ]
+  },
+  {
+    "name": "樹脂・ゴム",
+    "textures": [
+      {
+        "id": "plastic-white",
+        "name": "白い樹脂"
+      },
+      {
+        "id": "plastic-blue",
+        "name": "青い樹脂"
+      },
+      {
+        "id": "plastic-red",
+        "name": "赤い樹脂"
+      },
+      {
+        "id": "plastic-yellow",
+        "name": "黄色い樹脂"
+      },
+      {
+        "id": "plastic-rubber",
+        "name": "黒いゴム"
+      },
+      {
+        "id": "plastic-mat",
+        "name": "緑のマット"
+      }
+    ]
+  }
+]
