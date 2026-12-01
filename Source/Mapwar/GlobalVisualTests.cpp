@@ -26,6 +26,14 @@ bool FSabotageScannerVisibility::RunTest(const FString&) {
     TestTrue(TEXT("The unclaimed scanner appears at exactly 1:00"),game.scannerOnFloor());
     const float eye=eyeHeight(0);
     const auto spot=game.scannerSpot();
+    // Place an opaque wall away from the central scanner spot to verify wall-through position markers.
+    const Point wallCam{6,0,eye}, behindWall{18,0,0}, openEnemy{10,0,0};
+    for (int y=-6;y<=6;++y) game.nav[game.index(12,float(y))]=0;
+    const auto inView=[](Point){return true;};
+    const auto outOfView=[](Point){return false;};
+    TestFalse(TEXT("The test wall blocks direct sight"),game.clear(wallCam,{behindWall.x,behindWall.y,eye}));
+    TestTrue(TEXT("An unclaimed scanner does not show a hidden enemy through a wall"),
+        overlay::playerMarker(game,0,1,wallCam,behindWall,0,inView)==overlay::PlayerMarker::None);
     game.player={spot.x,spot.y,eye};
     game.updateSabotage(.1f,players);
     TestTrue(TEXT("Walking underneath the high platform cannot claim its scanner"),game.scannerOnFloor());
@@ -36,6 +44,17 @@ bool FSabotageScannerVisibility::RunTest(const FString&) {
     game.updateSabotage(.1f,players);
     TestTrue(TEXT("Only the closest team receives the scanner"),!game.scannerOnFloor() &&
         game.scannerShowsEnemies(0) && !game.scannerShowsEnemies(1));
+    TestTrue(TEXT("The scanner reveals a walled-off enemy as a position marker to the owning team"),
+        overlay::playerMarker(game,0,1,wallCam,behindWall,0,inView)==overlay::PlayerMarker::ScannedEnemy &&
+        overlay::playerMarker(game,0,1,wallCam,behindWall,1,inView)==overlay::PlayerMarker::ScannedEnemy);
+    TestEqual(TEXT("The scanned position marker uses a fixed height independent of crouch posture"),
+        overlay::scanMarkerPoint(behindWall).z,behindWall.z+.5f*standingHeight);
+    TestTrue(TEXT("A directly visible enemy still uses the normal sight marker"),
+        overlay::playerMarker(game,0,1,wallCam,openEnemy,0,inView)==overlay::PlayerMarker::EnemyTriangle);
+    TestTrue(TEXT("An off-camera enemy produces no 3D screen scan marker"),
+        overlay::playerMarker(game,0,1,wallCam,behindWall,0,outOfView)==overlay::PlayerMarker::None);
+    TestTrue(TEXT("The rival team does not see wall-through scan markers"),
+        overlay::playerMarker(game,1,0,{18,0,eye},{6,0,0},0,inView)==overlay::PlayerMarker::None);
     game.bots[0].player.x=0;
     game.updateSabotage(.1f,players);
     const auto offscreen=[](Point,float){return false;};
@@ -56,9 +75,12 @@ bool FSabotageScannerVisibility::RunTest(const FString&) {
         overlay::partyMap(game,room,offscreen).scannedEnemies[1].has_value());
     game.bots[0].health=0;game.updateSabotage(.1f,players);
     TestFalse(TEXT("Intermission turns radar off"),game.scannerShowsEnemies(0));
+    TestTrue(TEXT("Intermission hides wall-through scan markers"),
+        overlay::playerMarker(game,0,1,wallCam,behindWall,0,inView)==overlay::PlayerMarker::None);
     game.updateSabotage(SabotageMatch::intermissionSeconds,players);
     TestTrue(TEXT("Next round starts with a fresh, pending scanner"),
-        game.sabotage.scanner==SabotageMatch::scannerPending && !game.scannerOnFloor() && !game.scannerShowsEnemies(0));
+        game.sabotage.scanner==SabotageMatch::scannerPending && !game.scannerOnFloor() && !game.scannerShowsEnemies(0) &&
+        overlay::playerMarker(game,0,1,wallCam,behindWall,0,inView)==overlay::PlayerMarker::None);
     return true;
 }
 

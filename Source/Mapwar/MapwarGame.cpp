@@ -2243,6 +2243,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         return;
     }
     if (G.waitingToRespawn()) {
+        if (G.mode==district::Mode::Sabotage) DrawPlayerMarkers(PC,S);
         DrawDamageFeedback(G,FMath::Max(0,PC->Room.LocalId),G.yaw,false);
         if (G.mode==district::Mode::Sabotage) gamehud::drawSabotageStatus(UI,G,PC->Room);
         gamehud::drawRespawn(UI,G);

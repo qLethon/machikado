@@ -3,6 +3,7 @@
 #include "DistrictOverlay.h"
 #include "GameHudVisual.h"
 #include "VisualUI.h"
+#include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -367,15 +368,48 @@ void AMapwarHUD::DrawPlayerMarkers(AMapwarController* PC,float Scale) {
     for (const auto& entry:PC->Avatars) {
         const auto* avatar=entry.Value.Get();
         if (!avatar || avatar->IsHidden() || entry.Key==viewer) continue;
+        if (game.waitingToRespawn() && entry.Key==game.deathCameraSeat) continue;
         const auto* seat=online ? PC->Room.Seats.Find(entry.Key) : nullptr;
         if (online ? !seat : (entry.Key<1 || entry.Key>game.soloBotCount())) continue;
         const float crouch=online ? seat->Crouch : game.bots[entry.Key-1].crouch;
         const auto feet=avatar->GetActorLocation();
-        auto anchor=Canvas->Project(feet+FVector(0,0,100.f*district::bodyHeight(crouch)));
-        if (anchor.Z<=0 || anchor.X<0 || anchor.X>=Canvas->ClipX || anchor.Y>=Canvas->ClipY) continue;
-        const auto marker=district::overlay::playerMarker(game,viewer,entry.Key,camera,districtPoint(feet),crouch,
+        const auto feetPoint=districtPoint(feet);
+        const auto marker=district::overlay::playerMarker(game,viewer,entry.Key,camera,feetPoint,crouch,
             [&](district::Point p){return onScreen(Canvas->Project(Position(p)));});
         if (marker==district::overlay::PlayerMarker::None) continue;
+        if (marker==district::overlay::PlayerMarker::ScannedEnemy) {
+            const auto center=Canvas->Project(Position(district::overlay::scanMarkerPoint(feetPoint)));
+            if (!onScreen(center)) continue;
+            const float cx=float(center.X), cy=float(center.Y);
+            const int team=game.battery.teams[entry.Key];
+            const FLinearColor color(team==0 ? FColor(255,113,125) : FColor(99,185,255));
+            const FLinearColor backing(.008f,.017f,.021f,.72f);
+            const float pulse=1.f+.06f*std::sin(game.elapsed*5.f);
+            const float size=22.f*Scale*pulse;
+            const float half=size*.5f;
+            auto diamond=[&](float r,FLinearColor c) {
+                TArray<FCanvasUVTri> tris;
+                tris.Reserve(2);
+                auto add=[&](FVector2D a,FVector2D b,FVector2D d) {
+                    auto& t=tris.AddDefaulted_GetRef();
+                    t.V0_Pos=a; t.V1_Pos=b; t.V2_Pos=d;
+                    t.V0_Color=t.V1_Color=t.V2_Color=c;
+                };
+                const FVector2D top(cx,cy-r), right(cx+r,cy),
+                    bottom(cx,cy+r), left(cx-r,cy);
+                add(top,right,bottom);
+                add(top,bottom,left);
+                FCanvasTriangleItem item(tris,Canvas->DefaultTexture->GetResource());
+                item.BlendMode=SE_BLEND_Translucent;
+                Canvas->DrawItem(item);
+            };
+            diamond(half+3.f*Scale,backing);
+            visualui::glyph(Canvas,{cx-half,cy-half,size,size},menu::Glyph::Target,color,1,0,0);
+            diamond(2.5f*Scale,color);
+            continue;
+        }
+        auto anchor=Canvas->Project(feet+FVector(0,0,100.f*district::bodyHeight(crouch)));
+        if (!onScreen(anchor)) continue;
         const float x=anchor.X, tip=FMath::Max(18.f*Scale,float(anchor.Y)-4.f*Scale);
         if (marker==district::overlay::PlayerMarker::AllyName) {
             const FString name=UTF8_TO_TCHAR(PC->Room.PlayerName(entry.Key,online));

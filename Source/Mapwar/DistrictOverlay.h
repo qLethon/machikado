@@ -5,7 +5,13 @@
 
 class UCanvas;
 namespace district::overlay {
-enum class PlayerMarker { None, AllyName, EnemyTriangle };
+enum class PlayerMarker { None, AllyName, EnemyTriangle, ScannedEnemy };
+
+// Fixed floor-relative height so wall-through scans reveal only enemy position, never crouch or facing.
+constexpr float scanMarkerHeight = .5f * standingHeight;
+inline Point scanMarkerPoint(Point feet) {
+    return {feet.x,feet.y,feet.z+scanMarkerHeight};
+}
 
 template<class InView>
 PlayerMarker playerMarker(const Round& game,int viewer,int target,Point camera,Point feet,float crouch,InView inView) {
@@ -34,6 +40,8 @@ PlayerMarker playerMarker(const Round& game,int viewer,int target,Point camera,P
         const Point shoulder{(feet.y-camera.y)*.19f/distance,(camera.x-feet.x)*.19f/distance,0};
         if (visible(along(chest,shoulder,1)) || visible(along(chest,shoulder,-1))) return PlayerMarker::EnemyTriangle;
     }
+    if (game.scannerShowsEnemies(viewer) && inView(scanMarkerPoint(feet)))
+        return PlayerMarker::ScannedEnemy;
     return PlayerMarker::None;
 }
 
