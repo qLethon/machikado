@@ -26,7 +26,7 @@ const std::array<FActionDef,FMapwarBindings::Count>& Definitions() {
         {TEXT("Weapon3"),nullptr,EKeys::Three},{TEXT("Weapon4"),nullptr,EKeys::Four},
         {TEXT("Weapon5"),nullptr,EKeys::Five},{TEXT("Weapon6"),nullptr,EKeys::Six},
         {TEXT("Weapon7"),nullptr,EKeys::Seven},
-        {TEXT("Voice"),"呼びかけ",EKeys::B}
+        {TEXT("Voice"),"呼びかけ",EKeys::B},{TEXT("BuilderCursor"),"ビルダー：歩く / 編集",EKeys::G}
     }};
     return Table;
 }

@@ -63,7 +63,7 @@ void AMapwarController::UpdateInteractionFeedback(float dt,district::Screen befo
     if (const auto kill=KillFeedback.update(dt)) PlayEffect(*kill);
     const bool input=before==Screen::Play && !MouseSettings.opened && !Room.MenuOpen;
     for (const auto event:WeaponFeedback.update(Game,round,dt,
-        input && Bindings.Pressed(*this,EPlayAction::Fire),input && Bindings.Pressed(*this,EPlayAction::Reload),
+        input && !Builder && Bindings.Pressed(*this,EPlayAction::Fire),input && !Builder && Bindings.Pressed(*this,EPlayAction::Reload),
         input && Bindings.Pressed(*this,EPlayAction::Jump))) {
         using weaponfeedback::Event;
         using V=noxvoice::Cue;

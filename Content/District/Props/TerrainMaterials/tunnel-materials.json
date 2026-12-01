@@ -1,0 +1,89 @@
+[
+  {
+    "name": "床",
+    "textures": [
+      {
+        "id": "tunnel-concrete-floor",
+        "name": "打ち放し"
+      },
+      {
+        "id": "tunnel-brick-floor",
+        "name": "レンガ"
+      },
+      {
+        "id": "tunnel-tile-floor",
+        "name": "白タイル"
+      },
+      {
+        "id": "tunnel-metal-floor",
+        "name": "工業用金属"
+      },
+      {
+        "id": "tunnel-wood-floor",
+        "name": "木張り"
+      },
+      {
+        "id": "tunnel-plastic-floor",
+        "name": "樹脂パネル"
+      }
+    ]
+  },
+  {
+    "name": "壁",
+    "textures": [
+      {
+        "id": "tunnel-concrete-wall",
+        "name": "打ち放し"
+      },
+      {
+        "id": "tunnel-brick-wall",
+        "name": "レンガ"
+      },
+      {
+        "id": "tunnel-tile-wall",
+        "name": "白タイル"
+      },
+      {
+        "id": "tunnel-metal-wall",
+        "name": "工業用金属"
+      },
+      {
+        "id": "tunnel-wood-wall",
+        "name": "木張り"
+      },
+      {
+        "id": "tunnel-plastic-wall",
+        "name": "樹脂パネル"
+      }
+    ]
+  },
+  {
+    "name": "天井",
+    "textures": [
+      {
+        "id": "tunnel-concrete-ceiling",
+        "name": "打ち放し"
+      },
+      {
+        "id": "tunnel-brick-ceiling",
+        "name": "レンガ"
+      },
+      {
+        "id": "tunnel-tile-ceiling",
+        "name": "白タイル"
+      },
+      {
+        "id": "tunnel-metal-ceiling",
+        "name": "工業用金属"
+      },
+      {
+        "id": "tunnel-wood-ceiling",
+        "name": "木張り"
+      },
+      {
+        "id": "tunnel-plastic-ceiling",
+        "name": "樹脂パネル"
+      }
+    ]
+  }
+]

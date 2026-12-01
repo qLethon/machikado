@@ -1,0 +1,71 @@
+{
+  "name": "大型の舗装ヤード",
+  "playable_metres": [
+    220.0,
+    160.0
+  ],
+  "hazards": [],
+  "jump_pads": [],
+  "stage": {
+    "id": "depot-plaza",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -110,
+            -80
+          ],
+          [
+            110,
+            -80
+          ],
+          [
+            110,
+            80
+          ],
+          [
+            -110,
+            80
+          ]
+        ],
+        "z": 0.0
+      }
+    ],
+    "boundary": "wall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -110,
+            -80
+          ],
+          [
+            110,
+            -80
+          ],
+          [
+            110,
+            80
+          ],
+          [
+            -110,
+            80
+          ]
+        ],
+        "z": 0.0
+      }
+    ],
+    "grid_cells": 114,
+    "materials": {
+      "edge": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 10.0
+      },
+      "paving@walk": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 14.0
+      }
+    }
+  },
+  "lighting": "outdoor_day"
+}

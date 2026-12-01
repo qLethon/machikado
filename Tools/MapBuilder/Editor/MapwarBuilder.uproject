@@ -1,0 +1,10 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.8",
+    "Description": "Independent Mapwar district authoring tool",
+    "Modules": [{"Name": "BuilderEditor", "Type": "Runtime", "LoadingPhase": "Default"}],
+    "Plugins": [
+        {"Name": "ProceduralMeshComponent", "Enabled": true},
+        {"Name": "AndroidFileServer", "Enabled": false}
+    ]
+}

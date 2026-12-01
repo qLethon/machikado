@@ -1,0 +1,122 @@
+{
+  "name": "夜の工作机",
+  "playable_metres": [
+    90.0,
+    45.0
+  ],
+  "hazards": [
+    {
+      "min": [
+        -85.0,
+        -65.0,
+        -20.0
+      ],
+      "max": [
+        85.0,
+        65.0,
+        0.65
+      ],
+      "damage": 9999
+    }
+  ],
+  "jump_pads": [],
+  "stage": {
+    "id": "workbench-night",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -45.0,
+            -22.5
+          ],
+          [
+            45.0,
+            -22.5
+          ],
+          [
+            45.0,
+            22.5
+          ],
+          [
+            -45.0,
+            22.5
+          ]
+        ],
+        "z": 45.0
+      }
+    ],
+    "boundary": "fall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -45.0,
+            -22.5
+          ],
+          [
+            45.0,
+            -22.5
+          ],
+          [
+            45.0,
+            22.5
+          ],
+          [
+            -45.0,
+            22.5
+          ]
+        ],
+        "z": 45.0
+      }
+    ],
+    "grid_cells": 117,
+    "materials": {
+      "frame": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 25.0
+      },
+      "floor": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 25.0
+      },
+      "wall": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 25.0
+      },
+      "ceiling": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 50.0
+      },
+      "view": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 1.0
+      },
+      "curtain": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 10.0
+      },
+      "rug": {
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 1.0
+      },
+      "rug_edge": {
+        "sheet": "Facades/Kannai_7.jpg",
+        "tile_m": 10.0
+      },
+      "prop:desk_lamp_arm_01:0": {
+        "sheet": "Facades/Kannai_8.jpg",
+        "tile_m": 1.0
+      },
+      "prop:desk_lamp_arm_01:1": {
+        "sheet": "Facades/Kannai_9.jpg",
+        "tile_m": 1.0
+      },
+      "top@walk": {
+        "sheet": "Facades/Kannai_10.jpg",
+        "tile_m": 37.5
+      }
+    }
+  },
+  "lighting": "indoor_night",
+  "concept": "Tools/Art/Stages/Concepts/workbench-night.png"
+}

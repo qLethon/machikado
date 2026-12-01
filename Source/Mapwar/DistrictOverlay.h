@@ -92,9 +92,18 @@ void boundary(const Round& map, Emit emit) {
     }
 }
 
+// After a team claims the antenna, diamonds close on the enemies for scanIntro seconds.
+// Every scanPeriod the enemy marks reappear and fade out over scanFade seconds.
+constexpr float scanIntro=.3f, scanPeriod=5.f, scanFade=1.f;
+inline float scanMarkAlpha(float since) {
+    if (!(since>=scanIntro)) return 0;
+    const float t=std::fmod(since-scanIntro,scanPeriod);
+    return t<scanFade ? 1-t/scanFade : 0;
+}
 struct Pixel { float x, y; };
 struct PartyMap {
     int local=0;
+    bool scanPulse=true; // false between the periodic scans
     std::array<std::optional<Point>,maxPlayers> allies{};
     std::array<std::optional<Point>,maxPlayers> scannedEnemies{};
 };
@@ -151,8 +160,8 @@ void minimap(const menu::Canvas& ui, const Round& game, bool hasBuildingLod, Ima
                 ui.symbol({right,ally.y,14,14},Glyph::Battery,gamehud::teamInk(1-team));
             }
         }
-        if (game.scannerOnFloor()) marker(game.scannerSpot(),Glyph::Radar,Ink::Mint,true);
-        if (game.scannerShowsEnemies(party.local)) {
+        if (game.scannerOnFloor()) marker(game.scannerSpot(),Glyph::Antenna,Ink::Mint,true);
+        if (game.scannerShowsEnemies(party.local) && party.scanPulse) {
             for (int id=0;id<maxPlayers;++id) if (party.scannedEnemies[id])
                 marker(*party.scannedEnemies[id],Glyph::Target,gamehud::teamInk(1-game.sabotage.scanner));
         }

@@ -21,7 +21,10 @@ __pycache__/
 # The distributable maps live in Content/District.
 /Tools/Art/ScanRoom/
 /Tools/Art/Primavera/
+# Downloaded preset originals; provenance lives in Tools/Art/Props/sources.json.
+/Tools/Art/Props/Vendor/
 .env
 .env.local
 *.pfx
 *.p12
+/Tools/Art/Stages/Vendor/
