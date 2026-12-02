@@ -42,6 +42,27 @@ class Arena(Stage):
         self.box(key, (x0, y0, height - .6), (x1, y1, height), faces="nsewb")
         self.walk_surface(key, *bounds, height)
 
+    def stairs(self, start, stride, width, steps, *, base=0, key="accent"):
+        """Build physical treads, with each rise within the runner's step height."""
+        x, y = start
+        dx, dy = stride
+        half_x, half_y = (width / 2, 0) if dy else (0, width / 2)
+        for step in range(steps):
+            a, b = x + dx * step, y + dy * step
+            c, d = a + dx, b + dy
+            height = round(base + .3 * (step + 1), 2)
+            self.deck((min(a, c)-half_x, min(b, d)-half_y,
+                       max(a, c)+half_x, max(b, d)+half_y), height, key)
+
+    def partition(self, axis, fixed, start, end, height, openings=(), key="trim"):
+        """Draw a structural wall in sections, leaving floor-level doorways."""
+        for door_start, door_end in (*openings, (end, end)):
+            if door_start > start:
+                bounds = ((start, fixed-.35, door_start, fixed+.35) if axis == "x"
+                          else (fixed-.35, start, fixed+.35, door_start))
+                self.block(bounds, height, key)
+            start = door_end
+
     def edge(self, points, height=2.2):
         for a, b in zip(points, points[1:] + points[:1]):
             self.quad("trim", [(*a, -.2), (*b, -.2), (*b, height), (*a, height)])
@@ -107,7 +128,9 @@ class Arena(Stage):
             self.box(key, (x-.075,y-.075,z), (x+.075,y+.075,z+height+.075))
 
     def navigation(self):
-        cells, elev = super().navigation()
+        # The grid has one height per cell. Keep it on the base level so an
+        # upper walkway cannot hide the battery route beneath it.
+        cells, elev = super().navigation(include_walks=False)
         if self.ring_radii is not None:
             # The mesh uses adjoining sectors. Sample clearance against the
             # two real boundaries so the sector seams don't cut bot routes.
@@ -140,6 +163,13 @@ class Arena(Stage):
                              fill=color, outline="#f4efe2", width=4)
             for polygon, _, _, _ in self.walks:
                 draw.polygon([pixel(x, y) for x, y in polygon], fill="#e8e2d2", outline="#f4efe2", width=3)
+
+        if any(z < 0 for _, z in self.surface["parts"]):
+            for polygon, z in self.surface["parts"]:
+                if z < 0:
+                    draw.polygon([pixel(x, y) for x, y in polygon], fill="#3c5459", outline="#97b0ab", width=3)
+            for polygon, _, _, _ in self.walks:
+                draw.line([pixel(x, y) for x, y in polygon + polygon[:1]], fill="#f4efe2", width=3)
 
         for (x0, y0, x1, y1), _, key in self.cover:
             color = self.materials[key][0].getpixel((0, 0))
@@ -177,7 +207,8 @@ class Arena(Stage):
         return canvas
 
     def export(self):
-        self.hazard((-60, -60, -1000), (60, 60, -.7))
+        lowest = min(z for _, z in self.surface["parts"])
+        self.hazard((-60, -60, -1000), (60, 60, lowest-.7))
         manifest = {"authored_spawns": self.spawns, "chart": {"center": [0, 0], "extent": 60}}
         if self.scanner is not None:
             manifest["scanner_spot"] = self.scanner
@@ -202,29 +233,27 @@ def printing():
     # the line of sight before either raised service deck comes into view.
     for x in (-7.2, 7.2):
         for y in (-3.8, 3.8):
-            arena.block((x-.55,y-.58,x+.55,y+.58), 5.4, "steel")
+            arena.block((x-.55,y-.58,x+.55,y+.58), 8.2, "steel")
             arena.box("hazard", (x-.62,y-.65,.5), (x+.62,y+.65,1.2))
-        arena.box("steel", (x-.76,-4.5,4.97), (x+.76,4.5,5.58))
+        arena.box("steel", (x-.76,-4.5,7.77), (x+.76,4.5,8.38))
         for y in (-2.7, 0, 2.7):
-            arena.prism("rubber", x, y, 5.3, 6.4, .52, sides=16)
-    arena.box("trim", (-8,-4.7,4.65), (8,4.7,5.12))
-    arena.box("accent", (-6.8,-4.2,5.12), (6.8,4.2,6.15))
-    arena.box("paper", (-5.6,-4.24,5.4), (5.6,-4.17,5.77))
+            arena.prism("rubber", x, y, 8.1, 9.2, .52, sides=16)
+    arena.box("trim", (-8,-4.7,7.45), (8,4.7,7.92))
+    arena.box("accent", (-6.8,-4.2,7.92), (6.8,4.2,8.95))
+    arena.box("paper", (-5.6,-4.24,8.2), (5.6,-4.17,8.57))
     # The press has an inspection deck above its ground-level through lane.
-    arena.deck((-4, -3.15, 4, 3.15), 2.4)
-    for edge in (-3, 3):
-        arena.railing((-3.8, edge), (3.8, edge), 2.4)
-    arena.scanner = [0, 0, 2.4]
+    arena.deck((-12, -3.15, 12, 3.15), 4.8, "steel")
+    arena.railing((-11.8, -3), (8.6, -3), 4.8)
+    arena.railing((-8.6, 3), (11.8, 3), 4.8)
+    arena.scanner = [0, 0, 4.8]
     for side, key in ((-1, "red"), (1, "blue")):
         arena.shelter(side*35, side*19, side, key)
         def mirror(x0, y0, x1, y1):
             return (x0, y0, x1, y1) if side == 1 else (-x1, -y1, -x0, -y0)
 
-        for step in range(8):
-            far = 20 - step*2
-            arena.deck(mirror(far-2, .9, far, 2.95), (step+1)*.3)
+        arena.stairs((30*side, 2*side), (-1.125*side, 0), 2.2, 16)
 
-        arena.block(mirror(29, 11, 31, 23), 2.8, key)
+        arena.block(mirror(29, 8, 31, 24), 4.3, key)
         arena.block(mirror(18, 21, 23, 26), 1.1, "accent")
         arena.block(mirror(5, 5, 13, 12), 3.1)
         for x in (6.5, 10.5):
@@ -232,14 +261,23 @@ def printing():
             arena.box("accent", (lo, y0, 3.1), (hi, y1, 3.45))
         arena.rack(mirror(14, 17, 17, 23), "paper")
         arena.rack(mirror(2, 19, 8, 22), "paper", height=2.75)
-        arena.block(mirror(25, 1, 28, 8), 2.05, key)
+        arena.block(mirror(25, 5.5, 28, 9), 2.05, key)
         arena.block(mirror(34, -9, 39, -6), 1.05, "paper")
-        arena.deck(mirror(18, -25, 30, -14), 2.4)
-        for y in (-24.7, -14.3):
-            a, b = ((30*side, y*side), (20*side, y*side))
-            arena.railing(a, b, 2.4)
-        for step in range(8):
-            arena.deck(mirror(2+step*2, -22, 4+step*2, -18), (step+1)*.3)
+        # The roof of each paper warehouse is an upper route to the press.
+        # The loading room below has separate entrances front and back.
+        arena.deck(mirror(17, -26, 31, -12), 4.8)
+        for x0, y0, x1, y1 in ((17,-26,17.6,-22), (17,-17.8,17.6,-12),
+                               (30.4,-26,31,-19), (30.4,-15,31,-12),
+                               (17,-26,31,-25.4), (17,-12.6,23,-12),
+                               (27,-12.6,31,-12)):
+            arena.block(mirror(x0,y0,x1,y1), 4.2, "trim")
+        arena.rack(mirror(20,-24,27,-22), "paper", height=2.95)
+        arena.deck(mirror(9, -16, 17, -12), 4.8, "steel")
+        arena.deck(mirror(9, -12, 12, -3.15), 4.8, "steel")
+        arena.railing((31*side,-25.6*side),(31*side,-12.4*side),4.8)
+        arena.railing((17.3*side,-25.6*side),(30.7*side,-25.6*side),4.8)
+        arena.railing((9.1*side,-12*side),(9.1*side,-3.3*side),4.8)
+        arena.stairs((9*side,-20*side),(0.5*side,0),3.3,16)
     return arena
 
 
@@ -279,20 +317,28 @@ def records():
         arena.block((x-1.1, 13, x+1.1, 19), 1.05, "accent")
         x = 19*side
         arena.block((x-1.8, 24, x+1.8, 27), 1.05, "steel")
-    arena.deck((-7, 28, 7, 38), 1.8)
-    arena.railing((-6.6, 37.8), (6.6, 37.8), 1.8)
-    arena.railing((-6.6, 28.2), (6.6, 28.2), 1.8)
-    for x in (-5, 5):
-        arena.box("steel", (x-.55, 36.3, 1.8), (x+.55, 37.2, 4.45))
-    arena.box("accent", (-5.7,36.2,4.29), (5.7,37.3,4.64))
-    for step in range(6):
-        lo = 17 - step * (10 / 6)
-        hi = lo - (10 / 6)
-        arena.deck((hi, 30, lo, 36), (step+1)*.3)
-        arena.deck((-lo, 30, -hi, 36), (step+1)*.3)
-    arena.scanner = [0, 33, 1.8]
-    return arena
+    # The north listening gallery and the enclosed south archive create
+    # different spaces joined by the open ring on the east and west.
+    arena.deck((-7, 28, 7, 39), 4.2)
+    arena.partition("x", 28.2, -7, 7, 3.6, ((-2.2, 2.2),), "steel")
+    arena.partition("x", 38.8, -7, 7, 3.6, ((-2.2, 2.2),), "steel")
+    for y in (28.3, 38.6):
+        arena.railing((-6.8, y), (6.8, y), 4.2)
+    for x in (-5.8, 5.8):
+        for y in (28.8, 38.1):
+            arena.box("steel", (x-.24,y-.24,4.2), (x+.24,y+.24,7.7))
+    arena.box("accent", (-6.3,28.4,7.6), (6.3,38.5,8.0))
+    for side in (-1, 1):
+        arena.stairs((23.8*side, 33), (-1.2*side, 0), 5.4, 14)
 
+    arena.partition("x", -30, -13, 13, 4.9, ((-2.6, 2.6),), "rubber")
+    arena.partition("x", -39, -13, 13, 4.9, ((-3.2, 3.2),), "trim")
+    for x in (-12.8, 12.8):
+        arena.partition("y", x, -39, -30, 4.9, ((-37.2, -32.3),), "trim")
+        arena.box("accent", (x-.85,-37.4,3.7), (x+.85,-32.1,4.2))
+    arena.box("steel", (-13.4,-39.7,4.85), (13.4,-29.6,5.32))
+    arena.scanner = [0, 33, 4.2]
+    return arena
 
 def station():
     arena = Arena("BlockStation", "積み木の車庫", (183, 139, 117), (74, 71, 94), (227, 194, 98))
@@ -304,7 +350,7 @@ def station():
     for side, key in ((-1, "red"), (1, "blue")):
         arena.shelter(37*side, -13, side, key)
         x = 28 * side
-        arena.block((x-1, -18, x+1, -2), 2.6, key)
+        arena.block((x-1, -18, x+1, -1.5), 3.75, key)
         arena.rack((x-2.2, 4, x+2.2, 8), key, height=2.8)
 
         # A pair of toy maintenance wagons shelter the low return aisle.
@@ -321,25 +367,31 @@ def station():
         arena.block((x-2.1, -7, x+2.1, -4.6), 1.04, "accent")
         arena.rack((x-2, 19.3, x+2, 22.3), "paper", height=2.1)
 
-        # Both teams can walk onto the platform through six matching treads.
-        for step in range(6):
-            far = 21 - step*2
-            lo, hi = sorted((side*(far-2), side*far))
-            arena.deck((lo, 10, hi, 16), (step+1)*.3)
+        arena.stairs((28.2*side, 13), (-1.2*side, 0), 6, 16)
 
-    arena.deck((-9, 7, 9, 21), 1.8)
+    # The concourse looks over the tracks. At track level, a low maintenance
+    # duct crosses between the yard and the rear service apron.
+    arena.deck((-9, 7, 9, 21), 4.8)
     for y in (7.2, 20.8):
-        arena.railing((-8.7, y), (8.7, y), 1.8)
+        arena.railing((-8.7, y), (8.7, y), 4.8)
     for x in (-5.2, 5.2):
         for y in (8.7, 19.3):
-            arena.block((x-.24, y-.24, x+.24, y+.24), 5.4, "steel")
+            arena.block((x-.24, y-.24, x+.24, y+.24), 8.2, "steel")
     for i in range(6):
         x = -6 + 2*i
-        arena.box("accent" if i%2==0 else "trim", (x, 8.2, 5.36), (x+2, 19.8, 5.64))
-    arena.box("glass", (-3.9, 19.4, 3.88), (3.9, 19.7, 4.55))
-    arena.scanner = [0, 13, 1.8]
-    return arena
+        arena.box("accent" if i%2==0 else "trim", (x, 8.2, 8.16), (x+2, 19.8, 8.44))
+    arena.box("glass", (-3.9, 19.4, 6.8), (3.9, 19.7, 7.46))
+    for x in (-1.9, 1.9):
+        arena.block((x-.28, 7, x+.28, 21), 1.48, "rubber")
+    arena.box("steel", (-2.1, 7, 1.2), (2.1, 21, 1.51))
 
+    # Two doors from the shunting yard lead into an enclosed freight shed.
+    arena.partition("x", -15.3, -25, 25, 5.4, ((-21, -17), (-4, 4), (17, 21)), "steel")
+    for x in (-25, 25):
+        arena.partition("y", x, -22, -15.3, 5.4, ((-20.8,-17.1),), "trim")
+    arena.box("trim", (-25.5, -22.3, 5.12), (25.5, -15, 5.54))
+    arena.scanner = [0, 13, 4.8]
+    return arena
 
 def bindery():
     arena = Arena("Bindery", "製本棚の回廊", (183, 149, 114), (83, 55, 47), (180, 113, 62))
@@ -373,24 +425,26 @@ def bindery():
         arena.rack((x-1.15, y-6.4, x+1.15, y+6.4), "spines", height=3.25)
         arena.block((x-.19, y-6.4, x+.19, y+6.4), 3.25, "trim")
     # The proofing bridge leaves standing headroom above the short S-aisle.
-    arena.deck((-2.9, -2.6, 2.9, 2.6), 2.4)
-    for x in (-2.8, 2.8):
-        arena.railing((x, -2.5), (x, 2.5), 2.4)
+    arena.deck((-14, -2.6, 14, 2.6), 5.4, "accent")
+    for x in (-11.8, 11.8):
+        arena.deck((x-2.2,-5.1,x+2.2,5.1), 5.4, "paper")
+        for y in (-4.8, 4.8):
+            arena.box("trim", (x-2.2,y-.22,5.4), (x+2.2,y+.22,7.8))
+        arena.box("paper", (x-2.2,-5.1,7.7), (x+2.2,5.1,8.1))
     for side in (-1, 1):
-        x0, x1 = sorted((side*1.05, side*2.85))
-        for step in range(8):
-            far = 11 - step*1.05
-            y0, y1 = sorted((side*(far-1.05), side*far))
-            arena.deck((x0, y0, x1, y1), (step+1)*.3)
-    arena.scanner = [0, 0, 2.4]
+        for lo, hi in ((-11.8, -3.2), (3.2, 11.8)):
+            arena.railing((lo,2.5*side),(hi,2.5*side),5.4)
+        arena.stairs((2*side, 21.5*side), (0,-1.05*side), 1.9, 18)
+    arena.scanner = [0, 0, 5.4]
 
-    # Both bypasses go through covered book-loading bays at ground level.
-    for end in (-1, 1):
-        y0, y1 = sorted((12.2*end, 19.5*end))
-        for x in (-3.65, 3.65):
-            arena.block((x-.43, y0+.36, x+.43, y0+1.26), 4.7, "steel")
-            arena.block((x-.43, y1-1.26, x+.43, y1-.36), 4.7, "steel")
-        arena.box("paper", (-4.4,y0,4.6), (4.4,y1,5.25))
+    # Lower reading rooms on both sides of the S-aisle open into the return lane.
+    for side in (-1, 1):
+        y0, y1 = sorted((12.2*side, 19.5*side))
+        for x in (-5.6, 5.6):
+            arena.partition("y", x, y0, y1, 5.6, ((y0+2,y1-2),), "trim")
+        arena.box("paper", (-5.95,y0,7.15), (5.95,y1,7.58))
+        arena.box("steel", (-5.65,y0,5.3), (-5.30,y1,7.15))
+        arena.box("steel", (5.30,y0,5.3), (5.65,y1,7.15))
     return arena
 
 
@@ -422,8 +476,20 @@ def radio():
     arena.material("copper", flat_sheet((175, 91, 54)), 4)
     arena.material("gauge", flat_sheet((224, 199, 135)), 3)
     bounds = (-45, -27, 45, 27)
-    arena.build_surface("floor", *bounds, 0)
+    # The cable trench is a real lower floor. Its stairs rejoin the open bench.
+    floor_parts = [rect_poly(-45, -27, 45, -23), rect_poly(-45, -18, 45, 27),
+                   rect_poly(-45, -23, -30, -18), rect_poly(30, -23, 45, -18),
+                   rect_poly(-30, -23, 30, -18)]
+    arena.build_surface_poly("floor", floor_parts, [0, 0, 0, 0, -2.4])
     arena.edge(rect_poly(*bounds), 5)
+    for y in (-23, -18):
+        a, b = (-30, y), (30, y)
+        face = [(*a,-2.4), (*b,-2.4), (*b,0), (*a,0)]
+        arena.quad("steel", face)
+        arena.quad("steel", face[::-1])
+    for side in (-1, 1):
+        arena.stairs((22*side, -20.5), (side, 0), 5, 8, base=-2.4, key="steel")
+    arena.deck((-10,-23,10,-18),0,"rubber")
     arena.seats("red", -37, 1, 0)
     arena.seats("blue", 37, 1, math.pi)
     arena.deck((-7, -6, 7, 6), 12)
@@ -470,6 +536,15 @@ def radio():
     for x in (-.35, .35):
         for y in (-25.9, 25.9):
             arena.box("copper", (-44, y+x-.07, .08), (44, y+x+.07, .22))
+    # A separate calibration room has an upper shelving deck well away from
+    # the launch arc. The scanner tower has no connection to this level.
+    arena.deck((-10, 15.5, 10, 25.3), 3.6, "steel")
+    arena.partition("x", 15.7, -10, 10, 3, ((-7,-3),(-1.4,1.4),(2.5,6.5)), "trim")
+    arena.partition("x", 25.1, -10, 10, 3, ((-3.5,3.5),), "steel")
+    arena.railing((-9.7,25.1),(9.7,25.1),3.6)
+    arena.railing((-9.7,15.7),(9.7,15.7),3.6)
+    for side in (-1, 1):
+        arena.stairs((23.2*side, 21.5), (-1.1*side,0), 3.6, 12, key="steel")
     arena.scanner = [0, 1, 12]
     return arena
 
