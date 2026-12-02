@@ -210,10 +210,19 @@ def printing():
     arena.box("trim", (-8,-4.7,4.65), (8,4.7,5.12))
     arena.box("accent", (-6.8,-4.2,5.12), (6.8,4.2,6.15))
     arena.box("paper", (-5.6,-4.24,5.4), (5.6,-4.17,5.77))
+    # The press has an inspection deck above its ground-level through lane.
+    arena.deck((-4, -3.15, 4, 3.15), 2.4)
+    for edge in (-3, 3):
+        arena.railing((-3.8, edge), (3.8, edge), 2.4)
+    arena.scanner = [0, 0, 2.4]
     for side, key in ((-1, "red"), (1, "blue")):
         arena.shelter(side*35, side*19, side, key)
         def mirror(x0, y0, x1, y1):
             return (x0, y0, x1, y1) if side == 1 else (-x1, -y1, -x0, -y0)
+
+        for step in range(8):
+            far = 20 - step*2
+            arena.deck(mirror(far-2, .9, far, 2.95), (step+1)*.3)
 
         arena.block(mirror(29, 11, 31, 23), 2.8, key)
         arena.block(mirror(18, 21, 23, 26), 1.1, "accent")
@@ -363,6 +372,18 @@ def bindery():
         x, y = 4.6*side, 3.8*side
         arena.rack((x-1.15, y-6.4, x+1.15, y+6.4), "spines", height=3.25)
         arena.block((x-.19, y-6.4, x+.19, y+6.4), 3.25, "trim")
+    # The proofing bridge leaves standing headroom above the short S-aisle.
+    arena.deck((-2.9, -2.6, 2.9, 2.6), 2.4)
+    for x in (-2.8, 2.8):
+        arena.railing((x, -2.5), (x, 2.5), 2.4)
+    for side in (-1, 1):
+        x0, x1 = sorted((side*1.05, side*2.85))
+        for step in range(8):
+            far = 11 - step*1.05
+            y0, y1 = sorted((side*(far-1.05), side*far))
+            arena.deck((x0, y0, x1, y1), (step+1)*.3)
+    arena.scanner = [0, 0, 2.4]
+
     # Both bypasses go through covered book-loading bays at ground level.
     for end in (-1, 1):
         y0, y1 = sorted((12.2*end, 19.5*end))

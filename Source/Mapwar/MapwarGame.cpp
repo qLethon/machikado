@@ -445,7 +445,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     if (Candidate.mapKind==district::MapKind::OsakaExpo) Candidate.mapStart={387,-1,0};
     if (Candidate.mapKind==district::MapKind::Factory) Candidate.mapStart={-district::SabotageMatch::gateX,0,0};
     if (Candidate.mapKind==district::MapKind::FountainGarden) Candidate.mapStart={-21,-7,0};
-    const bool leavingRestricted=Game.mapKind==district::MapKind::Apartment || Game.mapKind==district::MapKind::Factory || district::isHandmadeArena(Game.mapKind);
+    const bool leavingRestricted=Game.mapKind==district::MapKind::Apartment || Game.mapKind==district::MapKind::Factory;
     const auto preferred=leavingRestricted && !district::supportsTeamMode(Candidate.mapKind,Game.mode) ? PreferredMapMode : Game.mode;
     Candidate.mode=BuilderStage ? district::Mode::Explore : district::mapMode(Candidate.mapKind,preferred);
     Candidate.killLimit = Game.killLimit;

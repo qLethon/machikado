@@ -161,8 +161,7 @@ inline bool isFixedRoom(MapKind kind) { return std::find(fixedRooms.begin(),fixe
 enum class Mode { FreeForAll, Explore, CaptureBattery, Sabotage };
 inline bool teamMode(Mode mode) { return mode==Mode::CaptureBattery || mode==Mode::Sabotage; }
 inline bool supportsTeamMode(MapKind kind,Mode mode) {
-    if (kind==MapKind::FountainGarden) return teamMode(mode);
-    if (isHandmadeArena(kind)) return mode==((kind==MapKind::PrintShop || kind==MapKind::Bindery) ? Mode::CaptureBattery : Mode::Sabotage);
+    if (kind==MapKind::FountainGarden || isHandmadeArena(kind)) return teamMode(mode);
     if (mode==Mode::CaptureBattery) return kind==MapKind::Apartment || kind==MapKind::NightWorkshop;
     if (mode==Mode::Sabotage) return kind==MapKind::Factory || kind==MapKind::NightWorkshop || kind==MapKind::Cast;
     return false;
@@ -173,8 +172,6 @@ inline MapKind teamArena(MapKind selected,Mode requested) {
 }
 inline Mode mapMode(MapKind kind, Mode preferred) {
     if (supportsTeamMode(kind,preferred)) return preferred;
-    if (isHandmadeArena(kind)) return preferred==Mode::Explore ? Mode::Explore :
-        (supportsTeamMode(kind,Mode::CaptureBattery) ? Mode::CaptureBattery : Mode::Sabotage);
     if (kind==MapKind::Factory || kind==MapKind::Cast) return preferred==Mode::Explore ? Mode::Explore : Mode::Sabotage;
     if (kind==MapKind::Apartment) return Mode::Explore;
     return teamMode(preferred) ? Mode::FreeForAll : preferred;
@@ -765,7 +762,9 @@ struct Round : Runner {
     }
     void prepareArena(Point start) {
         const int cell = index(start.x,start.y);
-        arenaCells = StreetSearch(nav,cell,-1,gridWidth).cells;
+        const bool authored=isHandmadeArena(mapKind);
+        if (authored) prepareBatteryRoutes();
+        arenaCells = StreetSearch(nav,cell,-1,gridWidth,authored ? &batteryWalkEdges : nullptr).cells;
         randomState += uint32_t(cell)+11;
     }
     Point arenaSpawn(const Participants& occupied) {
@@ -774,6 +773,8 @@ struct Round : Runner {
         const size_t first = size_t(random()*count);
         int best = -1;
         float farthest = -1;
+        const bool preferCover=isHandmadeArena(mapKind);
+        bool bestCovered=false;
         const auto clearance = [&](Point p) {
             float nearest = std::numeric_limits<float>::infinity();
             for (auto* other : occupied) if (other) {
@@ -786,9 +787,20 @@ struct Round : Runner {
             const int cell = arenaCells[(first+offset)%count];
             const auto p=cellCenter(cell);
             const float nearest = clearance(p);
-            if (nearest<=farthest || (collision.active() && !free(p.x,p.y))) continue;
-            if (nearest >= 60.f*60.f) return standingAt(cell);
-            if (nearest > farthest) { best = cell; farthest = nearest; }
+            if ((nearest<=farthest && (!preferCover || bestCovered)) ||
+                (collision.active() && !free(p.x,p.y))) continue;
+            const auto candidate=standingAt(cell);
+            const bool covered=preferCover && nearest>1.f &&
+                std::none_of(occupied.begin(),occupied.end(),[&](const Runner* other) {
+                    return other && !other->waitingToRespawn() && clear(other->player,candidate);
+                });
+            if (bestCovered && !covered) continue;
+            if (nearest>=60.f*60.f && (!preferCover || covered)) return candidate;
+            if (covered!=bestCovered || nearest>farthest) {
+                best=cell;
+                farthest=nearest;
+                bestCovered=covered;
+            }
         }
         Point spawn = best>=0 ? standingAt(best) : roadSpawn(0,0);
         if (farthest < 1.f) {
@@ -1126,7 +1138,7 @@ struct Round : Runner {
         resetForSpawn();
         player = roadSpawn(east,north);
         yaw = random()*2*pi;
-        if ((mapKind==MapKind::Cast || isHandmadeArena(mapKind)) && !authoredSpawns[0].empty()) {
+        if ((mapKind==MapKind::Cast || (isHandmadeArena(mapKind) && mode!=Mode::FreeForAll)) && !authoredSpawns[0].empty()) {
             const auto& red=authoredSpawns[0].front();
             player={red.feet.x,red.feet.y,red.feet.z+eyeHeight(0)};
             yaw=red.yaw;
@@ -1375,7 +1387,7 @@ struct Round : Runner {
             victim->padMotion={};
             return true;
         }
-        const auto spawn=builderStage ? roadSpawn(mapStart.x,mapStart.y) : arenaSpawn(players);
+        const auto spawn=builderStage && !isHandmadeArena(mapKind) ? roadSpawn(mapStart.x,mapStart.y) : arenaSpawn(players);
         const int points = victim->score, hitsLanded = victim->hits, shotsTaken = victim->shots, deaths = victim->respawns;
         const Weapon equipped = victim->weapon;
         const auto lastEquipped = victim->previousWeapon;
@@ -1668,8 +1680,8 @@ struct Round : Runner {
     void followStreets(Runner& bot, BotRoute& route, Point goal, float dt) {
         const int end=index(goal.x,goal.y);
         const bool batteryRoute=mode==Mode::CaptureBattery;
-        const bool teamRoute=batteryRoute || mode==Mode::Sabotage;
-        if (teamRoute) prepareBatteryRoutes();
+        const bool sweptRoute=batteryRoute || mode==Mode::Sabotage || isHandmadeArena(mapKind);
+        if (sweptRoute) prepareBatteryRoutes();
         if (route.life!=bot.respawns || (batteryRoute ? route.destination!=end : elapsed>=route.replanAt)) {
             Point entry=bot.player;
             // The solo battery opponent must walk off the furniture before
@@ -1679,16 +1691,16 @@ struct Round : Runner {
                 entry=platforms[battery.lastRespawn[1]/platforms[0].probes.size()].exit;
             }
             const int start=index(entry.x,entry.y);
-            StreetSearch search(nav,start,end,gridWidth,teamRoute ? &batteryWalkEdges : nullptr);
+            StreetSearch search(nav,start,end,gridWidth,sweptRoute ? &batteryWalkEdges : nullptr);
             route.steps = search.routeTo(end);
-            if (teamRoute && start>=0 && start!=end && !route.steps.empty()) route.steps.push_back(start);
+            if (sweptRoute && start>=0 && start!=end && !route.steps.empty()) route.steps.push_back(start);
             route.destination=end;
             route.replanAt = elapsed+2.f;
             route.life = bot.respawns;
         }
         while (!route.steps.empty()) {
             // Cross open squares directly and keep waypoints at obstructed corners.
-            while (!teamRoute && route.steps.size()>1) {
+            while (!sweptRoute && route.steps.size()>1) {
                 const auto shortcut=cellCenter(route.steps[route.steps.size()-2]);
                 if (!clear(bot.player,shortcut)) break;
                 route.steps.pop_back();
@@ -1740,7 +1752,11 @@ struct Round : Runner {
         }
         // The floor graph also runs under each platform. Follow the actual stairs
         // and steer around the telescope pedestal or the factory railings on top.
-        const std::array<Point,5> path=mapKind==MapKind::RecordRoom ? std::array<Point,5>{{
+        const std::array<Point,5> path=mapKind==MapKind::PrintShop ? std::array<Point,5>{{
+            {23*side,2*side,0},{19*side,2*side,.3f},{3*side,2*side,spot.z},{0,2*side,spot.z},spot}} :
+            mapKind==MapKind::Bindery ? std::array<Point,5>{{
+            {2*side,12*side,0},{2*side,10.5f*side,.3f},{2*side,2*side,spot.z},{2*side,0,spot.z},spot}} :
+            mapKind==MapKind::RecordRoom ? std::array<Point,5>{{
             {19*side,33,0},{16*side,33,.3f},{6*side,33,1.8f},{3*side,33,1.8f},spot}} :
             mapKind==MapKind::BlockStation ? std::array<Point,5>{{
             {23*side,spot.y,0},{20*side,spot.y,.3f},{8*side,spot.y,spot.z},{3*side,spot.y,spot.z},spot}} :
