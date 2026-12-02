@@ -10,7 +10,8 @@ namespace pinmap { enum class EPlaceSearchState; }
 namespace menufeedback {
 enum class Event { None, Select, Back, Applied, Saved, Rejected, SettingChanged, BindSaved, BindSwapped, BindCleared,
     BindReset, Connecting, Connected, Disconnected, MemberJoined, MemberLeft, Ready, RoomNotice, PinSelected,
-    Searching, SearchFound, SearchEmpty, SearchFailed, Generating, MapReady, Copied, NotReady };
+    Searching, SearchFound, SearchEmpty, SearchFailed, Generating, MapReady, Copied, NotReady,
+    UpdateAvailable, UpdateUpToDate, UpdateDownloading, UpdateFailed };
 
 struct Snapshot {
     district::Screen screen=district::Screen::Start;
@@ -37,6 +38,9 @@ struct Snapshot {
     int pinSelection=-1,libraryPage=0;
     double lat=0,lon=0;
     uint32 pinError=0;
+    bool updateModal=false,updateManual=false;
+    uint32 updateRevision=0;
+    menu::UpdateState updateState=menu::UpdateState::Idle;
 };
 
 class Tracker {

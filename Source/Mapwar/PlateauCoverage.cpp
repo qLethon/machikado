@@ -223,9 +223,10 @@ void drawCoverageLegend(const Picker& p, const menu::Canvas& ui) {
     using C = menu::Ink;
     using G = menu::Glyph;
     const bool overview = !p.tiles.empty() && p.tiles.front().z <= coveragePointZoom;
-    ui.panelBox({350,521,424,165},menu::SurfaceKind::HudGlass,C::Mint,9.f);
-    ui.text(362,530,15,"PLATEAU 収録範囲",C::Paper);
-    ui.text(538,532,12,overview ? "点の周辺に収録あり" : "広域は約30 m区画",C::Muted);
+    // Theme 02: Pop Layer Sticker Dock (#FFFDF5 cream dock, active layer = #14121F ink + #C8FF00 lime)
+    ui.panelBox({350,521,424,165},menu::SurfaceKind::HudGlass,C::Background,15.f);
+    ui.tag({362,529,138,20},"PLATEAU 収録範囲",C::Background,C::Mint);
+    ui.text(512,531,12,overview ? "点の周辺に収録あり" : "広域は約30 m区画",C::SubInk);
     const char* names[] = {"LOD2","外壁写真","地形・道路","LOD3以上"};
     const G pictures[]{G::House,G::Facade,G::Terrain,G::City};
     const char* keys[] = {"屋根などを立体化した建物 (最大LOD2)","外壁写真が付いている建物","立体道路 (LOD3)",
@@ -234,24 +235,25 @@ void drawCoverageLegend(const Picker& p, const menu::Canvas& ui) {
     for (int i=0; i<coverageLayerCount; ++i) {
         const auto button = coverageButton(i);
         const bool hot=button.contains(ui.mouseX,ui.mouseY);
-        ui.panelBox(button,i==selected ? menu::SurfaceKind::CardActive : hot ? menu::SurfaceKind::CardHot : menu::SurfaceKind::Card,C::Mint,6.f);
-        ui.symbol({button.x+34,button.y+6,30,30},pictures[i],i==selected ? C::Mint : C::Seafoam);
+        ui.panelBox(button,i==selected ? menu::SurfaceKind::DarkCard : hot ? menu::SurfaceKind::CardHot : menu::SurfaceKind::Card,
+                    i==selected ? C::Pink : C::Seafoam,11.f);
+        ui.symbol({button.x+34,button.y+6,30,30},pictures[i],i==selected ? C::Mint : C::CyanInk);
         if (selected==i) ui.symbol({button.x+76,button.y+5,16,16},G::Check,C::Mint);
-        ui.centered({button.x+2,button.y+40,button.w-4,19},names[i],12,i==selected ? C::Mint : C::Paper);
+        ui.centered({button.x+2,button.y+40,button.w-4,19},names[i],12,i==selected ? C::Mint : C::Background);
     }
     ui.box({361,637,13,13}, C::CoverageDetailed);
-    ui.text(381,633,14,keys[selected],C::Paper);
+    ui.text(381,633,14,keys[selected],C::Background);
     if (p.coverageLayer == CoverageLayer::Ground && !overview) {
         ui.box({527,637,13,13}, C::CoverageBasic);
-        ui.text(547,633,14,"測量地形 (ピン周辺)",C::Paper);
+        ui.text(547,633,14,"測量地形 (ピン周辺)",C::Background);
     }
-    if (!p.indexAvailable) ui.text(361,667,12,p.indexChecked ? "広域の収録範囲は未確認" : "広域の収録範囲を読込中…",C::Muted);
+    if (!p.indexAvailable) ui.text(361,667,12,p.indexChecked ? "広域の収録範囲は未確認" : "広域の収録範囲を読込中…",C::SubInk);
     else if (overview) {
         const bool snap = !p.busy && p.use!=Use::RoomGuest && (p.coverageLayer==CoverageLayer::Lod2 || p.coverageLayer==CoverageLayer::Lod3);
-        ui.text(361,667,12,snap ? "点を押すと収録地点にピン　拡大で範囲を表示" : "拡大すると収録範囲を表示",C::Muted);
+        ui.text(361,667,12,snap ? "点を押すと収録地点にピン　拡大で範囲を表示" : "拡大すると収録範囲を表示",C::SubInk);
     }
     else if (p.surveyState == SurveyState::Ready)
-        ui.text(361,667,12,"ピンの500 m四方は実形状を表示",C::Muted);
+        ui.text(361,667,12,"ピンの500 m四方は実形状を表示",C::SubInk);
     if (!p.pinned) return;
     char label[120];
     if (p.surveyState == SurveyState::Ready) {
@@ -275,9 +277,9 @@ void drawCoverageLegend(const Picker& p, const menu::Canvas& ui) {
     const bool positive = p.coverageLayer==CoverageLayer::Ground ? p.roadTriangles>0 || p.terrainCells>0 :
                           p.coverageLayer==CoverageLayer::Facade ? p.texturedBuildings>0 :
                           p.coverageLayer==CoverageLayer::Lod3 ? p.lod3Buildings>0 : p.lod2Buildings>0;
-    if (p.surveyState==SurveyState::Ready && positive) ui.symbol({50,447,17,17},G::Check,C::Mint);
-    else if (p.surveyState==SurveyState::Checking) ui.symbol({50,447,17,17},G::Waiting,C::Muted);
+    if (p.surveyState==SurveyState::Ready && positive) ui.symbol({50,447,17,17},G::Check,C::Background);
+    else if (p.surveyState==SurveyState::Checking) ui.symbol({50,447,17,17},G::Waiting,C::SubInk);
     else if (p.surveyState==SurveyState::Failed) ui.symbol({50,447,17,17},G::Close,C::Orange);
-    ui.text(75,448,13,label,C::Paper);
+    ui.text(75,448,13,label,C::Background);
 }
 }

@@ -21,10 +21,11 @@
 #include "Widgets/Text/STextBlock.h"
 
 namespace {
-const FLinearColor SearchPanel(FColor(14,22,32,242)), SearchText(FColor(242,246,250,255)), SearchAccent(FColor(46,229,181,255));
-const FLinearColor ControlFill(FColor(22,33,46,245)), HoverFill(FColor(32,52,66,250));
-const FLinearColor SearchBorder(FColor(96,134,160,115));
-const FLinearColor SearchWarning(FColor(255,118,66,255));
+// Theme 02: Pop Street Map Search Bar (#FFFDF5 Cream + #14121F Thick Outline + #FF2E93 Pink & #C8FF00 Lime)
+const FLinearColor SearchPanel(FColor(255,253,245,255)), SearchText(FColor(20,18,31,255)), SearchAccent(FColor(255,46,147,255));
+const FLinearColor ControlFill(FColor(242,238,224,255)), HoverFill(FColor(200,255,0,255));
+const FLinearColor SearchBorder(FColor(20,18,31,255));
+const FLinearColor SearchWarning(FColor(255,107,0,255));
 
 bool HideSearchText() {
     static const bool hide=FParse::Param(FCommandLine::Get(),TEXT("MapwarVisualNoText"));
@@ -128,16 +129,16 @@ void SPinSearchWidget::Construct(const FArguments& Args) {
     OnSearchFeedback=Args._OnSearchFeedback;
     Font=PlaceFont();
     EntryStyle=FCoreStyle::Get().GetWidgetStyle<FEditableTextBoxStyle>("NormalEditableTextBox");
-    EntryStyle.SetBackgroundImageNormal(FSlateRoundedBoxBrush(ControlFill,5.f,SearchBorder,1.f))
-        .SetBackgroundImageHovered(FSlateRoundedBoxBrush(HoverFill,5.f,SearchAccent,1.f))
-        .SetBackgroundImageFocused(FSlateRoundedBoxBrush(ControlFill,5.f,SearchAccent,1.5f))
+    EntryStyle.SetBackgroundImageNormal(FSlateRoundedBoxBrush(ControlFill,9.f,SearchBorder,2.f))
+        .SetBackgroundImageHovered(FSlateRoundedBoxBrush(SearchPanel,9.f,SearchAccent,2.2f))
+        .SetBackgroundImageFocused(FSlateRoundedBoxBrush(SearchPanel,9.f,SearchAccent,2.5f))
         .SetBackgroundColor(FLinearColor::White);
     ButtonStyle=FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("Button");
-    ButtonStyle.SetNormal(FSlateRoundedBoxBrush(ControlFill,5.f,SearchBorder,1.f))
-        .SetHovered(FSlateRoundedBoxBrush(HoverFill,5.f,SearchAccent,1.f))
-        .SetPressed(FSlateRoundedBoxBrush(SearchPanel,5.f,SearchAccent,1.f));
+    ButtonStyle.SetNormal(FSlateRoundedBoxBrush(ControlFill,9.f,SearchBorder,2.f))
+        .SetHovered(FSlateRoundedBoxBrush(HoverFill,9.f,SearchBorder,2.2f))
+        .SetPressed(FSlateRoundedBoxBrush(SearchPanel,9.f,SearchAccent,2.2f));
     SetVisibility(EVisibility::SelfHitTestInvisible);
-    static const FSlateRoundedBoxBrush PanelBrush(SearchPanel,7.f,SearchBorder,1.f);
+    static const FSlateRoundedBoxBrush PanelBrush(SearchPanel,12.f,SearchBorder,2.8f);
     auto Controls=SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[
             SNew(SBox).HeightOverride(44)[
@@ -274,7 +275,7 @@ void SPinSearchWidget::DrawResults(pinmap::EPlaceSearchState State,const TArray<
     if (State==EPlaceSearchState::Idle) return;
 
     auto Rows=SNew(SVerticalBox);
-    static const FSlateRoundedBoxBrush ResultsBrush(SearchPanel,7.f,SearchBorder,1.f);
+    static const FSlateRoundedBoxBrush ResultsBrush(SearchPanel,12.f,SearchBorder,2.8f);
     Results->AddSlot().AutoHeight().Padding(0,4,0,0)[
         SNew(SBorder).BorderImage(&ResultsBrush)
         .Padding(5)[Rows]

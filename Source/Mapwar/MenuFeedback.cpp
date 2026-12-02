@@ -45,6 +45,10 @@ constexpr Presentation describe(E event) {
     case E::MapReady: return {TaskComplete,G::Pin,"街の準備ができました",I::Mint,4};
     case E::Copied: return {UiConfirm,G::Link,"コピーしました",I::Mint,3};
     case E::NotReady: return {UiReject,G::Waiting,"まだ開始できません",I::Orange,5};
+    case E::UpdateAvailable: return {TaskComplete,G::Download,"新しいアップデートがあります",I::Mint,4};
+    case E::UpdateUpToDate: return {UiConfirm,G::Check,"最新のバージョンです",I::Mint,3};
+    case E::UpdateDownloading: return {UiSelect,G::Download,"アップデートをダウンロードしています",I::Paper,2};
+    case E::UpdateFailed: return {UiReject,G::Warning,"アップデートを確認できませんでした",I::Orange,5};
     default: return {Silent,G::None,"",I::Muted,0};
     }
 }
@@ -98,6 +102,7 @@ E menuEvent(const Snapshot& a,const Snapshot& b) {
     if (a.panel!=b.panel) return b.panel==menu::LobbyPanel::None ? E::Back : E::Select;
     if (a.editingName!=b.editingName) return b.editingName ? E::Select : E::Back;
     if (a.profile!=b.profile) return b.profile ? E::Select : E::Back;
+    if (a.updateModal!=b.updateModal) return b.updateModal ? E::Select : E::Back;
     if (a.equipment!=b.equipment) return b.equipment ? E::Select : E::Back;
     if (a.bindings!=b.bindings) return b.bindings ? E::Select : E::Back;
     if (a.graphics!=b.graphics) return b.graphics ? E::Select : E::Back;
@@ -139,6 +144,13 @@ gameaudio::Effect Tracker::update(const Snapshot& now,float dt) {
         report(menuEvent(old,now));
         report(roomEvent(old,now));
         if (now.bindings && now.bindingRevision!=old.bindingRevision) report(bindingEvent(now.bindingResult));
+        if (now.updateRevision!=old.updateRevision) {
+            using U=menu::UpdateState;
+            if (now.updateState==U::Available) report(E::UpdateAvailable);
+            else if (now.updateState==U::UpToDate && now.updateManual) report(E::UpdateUpToDate);
+            else if (now.updateState==U::Downloading) report(E::UpdateDownloading);
+            else if (now.updateState==U::Failed && (now.updateManual || now.updateModal)) report(E::UpdateFailed);
+        }
         if (old.settings && now.settings) {
             if (now.dragging && !old.dragging) sensitivityOnPress=old.sensitivity;
             const bool sensitivityChanged=!now.dragging &&
@@ -190,15 +202,19 @@ gameaudio::Effect Tracker::observe(const AMapwarController& pc,float dt) {
     if (state.pinOpen && state.pinned) {state.lat=pin.latitude();state.lon=pin.longitude();}
     state.pinSelection=pin.selection;state.libraryPage=pin.libraryPage;
     if (!pc.Pin.error.empty()) state.pinError=FCrc::StrCrc32(pc.Pin.error.c_str());
+    state.updateModal=pc.Updater.IsModalOpen();
+    state.updateRevision=pc.Updater.GetRevision();
+    state.updateState=pc.Updater.GetState();
+    state.updateManual=pc.Updater.WasManualEvent();
     return update(state,dt);
 }
 
 void Tracker::draw(const menu::Canvas& ui) const {
     if (remaining<=0) return;
     const auto view=describe(toast);
-    constexpr menu::Rect r{455,688,370,28};
-    ui.panelBox(r,menu::SurfaceKind::Toast,view.ink,7.f);
-    ui.symbol({r.x+12,r.y+5,18,18},view.icon,view.ink);
-    ui.text(r.x+40,r.y+5,14,view.label,I::Paper);
+    constexpr menu::Rect r{424,10,368,30};
+    ui.panelBox(r,menu::SurfaceKind::Toast,view.ink,11.f);
+    ui.symbol({r.x+12,r.y+6,18,18},view.icon,view.ink);
+    ui.text(r.x+40,r.y+6,14,view.label,I::Paper);
 }
 }

@@ -18,11 +18,11 @@ constexpr QualityRow rows[]={
 static_assert(UE_ARRAY_COUNT(rows)==int(GraphicsOption::Count));
 
 void rowLabel(const Canvas& ui,int index,float y,bool focused,Glyph glyph,const char* name,const char* detail) {
-    const Ink ink=focused ? Ink::Mint : Ink::Muted;
-    if (focused) ui.symbol({238,y+16,16,18},Glyph::ChevronRight,Ink::Mint);
+    const Ink ink=focused ? Ink::Pink : Ink::SubInk;
+    if (focused) ui.symbol({238,y+16,16,18},Glyph::ChevronRight,Ink::Pink);
     ui.symbol({262,y+10,32,32},glyph,ink);
-    ui.text(308,y+2,20,name,Ink::Paper);
-    ui.text(309,y+34,14,detail,Ink::Muted);
+    ui.text(308,y+2,20,name,Ink::Background);
+    ui.text(309,y+34,14,detail,Ink::SubInk);
     const char shortcut[]{char('1'+index),0};
     ui.keyPicture({480,y+15,22,23},shortcut);
 }
@@ -44,8 +44,9 @@ void drawQuality(const Canvas& ui,const MouseSettings& prefs,const DisplaySettin
             const menu::Rect r=graphicsButton(option,quality);
             const bool selected=display.graphics[i]==quality && !locked;
             const bool hot=!locked && r.contains(ui.mouseX,ui.mouseY);
-            ui.panelBox(r,selected ? SurfaceKind::Primary : locked ? SurfaceKind::Disabled : hot ? SurfaceKind::CardHot : SurfaceKind::Card,Ink::Mint,6.f);
-            const Ink fg=selected ? Ink::Background : locked ? Ink::Muted : hot ? Ink::Mint : Ink::Paper;
+            ui.panelBox(r,selected ? SurfaceKind::Primary : locked ? SurfaceKind::Disabled : hot ? SurfaceKind::CardHot : SurfaceKind::Card,
+                        selected ? Ink::Background : Ink::Pink,11.f);
+            const Ink fg=locked ? Ink::SubInk : Ink::Background;
             const char* label=quality==GraphicsQuality::Auto ? "自動" : quality==GraphicsQuality::Low ? row.low : row.high;
             if (quality==GraphicsQuality::Auto) ui.symbol({r.x+13,r.y+7,18,18},Glyph::Settings,fg);
             else {
@@ -58,16 +59,16 @@ void drawQuality(const Canvas& ui,const MouseSettings& prefs,const DisplaySettin
             if (selected && (quality==GraphicsQuality::Auto || fallback)) {
                 ui.text(r.x+38,r.y+7,15,label,fg);
                 const FString caption=fallback ? TEXT("現在：")+value : value;
-                ui.text(r.x+13,r.y+30,13,TCHAR_TO_UTF8(*caption),fg);
+                ui.text(r.x+13,r.y+30,13,TCHAR_TO_UTF8(*caption),Ink::SubInk);
             } else ui.text(r.x+13,r.y+29,16,label,fg);
             if (selected) ui.symbol({r.x+r.w-31,r.y+8,19,19},Glyph::Check,fg);
         }
         if (locked) {
-            ui.symbol({509,first.y+61,16,16},Glyph::Lock,Ink::Muted);
-            ui.text(532,first.y+61,13,"外部設定",Ink::Muted);
-            ui.text(605,first.y+61,13,TCHAR_TO_UTF8(*value),Ink::Paper);
+            ui.symbol({509,first.y+61,16,16},Glyph::Lock,Ink::SubInk);
+            ui.text(532,first.y+61,13,"外部設定",Ink::SubInk);
+            ui.text(605,first.y+61,13,TCHAR_TO_UTF8(*value),Ink::Background);
         }
-        ui.box({260,first.y+85,760,1},Ink::Grid);
+        ui.box({260,first.y+85,760,2},Ink::Rule);
     }
 }
 
@@ -79,10 +80,10 @@ void drawScreen(const Canvas& ui,const MouseSettings& prefs,const DisplaySetting
     const auto size=display.displayResolution();
     char resolution[64];
     std::snprintf(resolution,sizeof(resolution),"%d × %d",size.X,size.Y);
-    ui.panelBox({572,192,350,48},SurfaceKind::Recessed,Ink::Mint,6.f);
-    ui.centered({572,192,350,display.desktopResolution() ? 31.f : 48.f},resolution,22,Ink::Paper);
-    if (display.desktopResolution()) ui.centered({572,222,350,16},"デスクトップに合わせる",12,Ink::Mint);
-    ui.box({260,274,760,1},Ink::Grid);
+    ui.panelBox({572,192,350,48},SurfaceKind::Recessed,Ink::Background,11.f);
+    ui.centered({572,192,350,display.desktopResolution() ? 31.f : 48.f},resolution,22,Ink::Background);
+    if (display.desktopResolution()) ui.centered({572,222,350,16},"デスクトップに合わせる",12,Ink::Pink);
+    ui.box({260,274,760,2},Ink::Rule);
     rowLabel(ui,1,vsyncButton(false).y,prefs.graphicsRow==1,Glyph::Swap,"垂直同期","画面の更新に同期");
     const bool vsync=display.vsyncEnabled();
     for (bool enabled : {false,true}) {
@@ -91,15 +92,15 @@ void drawScreen(const Canvas& ui,const MouseSettings& prefs,const DisplaySetting
         ui.action(r,enabled ? Glyph::Link : Glyph::Pause,enabled ? "オン" : "オフ","",selected ? Style::Primary : Style::Normal);
         if (selected) ui.symbol({r.x+r.w-33,r.y+14,20,20},Glyph::Check,Ink::Background);
     }
-    ui.box({260,395,760,1},Ink::Grid);
+    ui.box({260,395,760,2},Ink::Rule);
     ui.displayControls(display);
     constexpr float focusY[]{424,483,594};
     constexpr Glyph pictures[]{Glyph::Blur,Glyph::Timer,Glyph::Monitor};
     for (int i=0;i<3;++i) {
         const bool focused=prefs.graphicsRow==i+2;
         const float y=focusY[i];
-        if (focused) ui.symbol({238,y+15,16,18},Glyph::ChevronRight,Ink::Mint);
-        ui.symbol({262,y+8,30,30},pictures[i],focused ? Ink::Mint : Ink::Muted);
+        if (focused) ui.symbol({238,y+15,16,18},Glyph::ChevronRight,Ink::Pink);
+        ui.symbol({262,y+8,30,30},pictures[i],focused ? Ink::Pink : Ink::SubInk);
         const char shortcut[]{char('3'+i),0};
         ui.keyPicture({480,y+13,22,23},shortcut);
     }
@@ -107,9 +108,11 @@ void drawScreen(const Canvas& ui,const MouseSettings& prefs,const DisplaySetting
 }
 
 void menu::Canvas::graphics(const MouseSettings& prefs,const DisplaySettings& display) const {
-    panelBox({215,24,850,673},SurfaceKind::Modal,Ink::Mint,10.f);
-    symbol({260,52,34,32},Glyph::Monitor,Ink::Mint);
-    text(308,49,29,"グラフィック",Ink::Paper);
+    panelBox({215,24,850,673},SurfaceKind::Modal,Ink::Background,18.f);
+    tag({260,12,116,24},"GRAPHICS!",Ink::Seafoam,Ink::Background);
+    panelBox({260,44,244,44},SurfaceKind::Primary,Ink::Background,11.f);
+    symbol({272,52,28,28},Glyph::Monitor,Ink::Background);
+    text(308,48,24,"グラフィック",Ink::Background);
     if (display.saveFailed) {
         symbol({800,57,22,22},Glyph::Warning,Ink::Orange);
         text(830,56,15,"保存できませんでした",Ink::Orange);
@@ -123,8 +126,8 @@ void menu::Canvas::graphics(const MouseSettings& prefs,const DisplaySettings& di
     }
     if (prefs.graphicsScreen) drawScreen(*this,prefs,display);
     else drawQuality(*this,prefs,display);
-    symbol({260,657,20,20},Glyph::Keyboard,Ink::Muted);
-    text(292,655,15,"↑ ↓  項目を選択       ← →  値を変更",Ink::Muted);
+    symbol({260,657,20,20},Glyph::Keyboard,Ink::SubInk);
+    text(292,655,15,"↑ ↓  項目を選択       ← →  値を変更",Ink::SubInk);
     action(backGraphics,Glyph::Back,"戻る","Esc",Style::Primary);
 }
 

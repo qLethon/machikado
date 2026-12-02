@@ -170,15 +170,15 @@ void AMapwarController::DrawCollisionView(bool ShowBody) {
 
 void AMapwarHUD::DrawCollisionLegend(const AMapwarController& PC,const menu::Canvas& UI,float S,float X,float Y) {
     const float top=PC.Game.mode==district::Mode::CaptureBattery ? 178.f : 86.f;
-    UI.panelBox({36,top,266,108},menu::SurfaceKind::HudGlass,menu::Ink::Mint,8.f);
+    UI.panelBox({36,top,266,108},menu::SurfaceKind::HudGlass,menu::Ink::Background,13.f);
     char Title[96];
     std::snprintf(Title,sizeof(Title),"当たり判定　%s で閉じる",PC.Bindings.Label(EPlayAction::CollisionView));
-    UI.symbol({46,top+8,20,20},menu::Glyph::View,menu::Ink::Mint);
-    UI.text(74,top+8,16,Title,menu::Ink::Paper);
+    UI.symbol({46,top+8,20,20},menu::Glyph::View,menu::Ink::Pink);
+    UI.text(74,top+8,16,Title,menu::Ink::Background);
     auto Key=[&](float L,float T,const FLinearColor& Color,const char* Label,menu::Glyph glyph) {
         DrawRect(Color,X+L*S,Y+(T+21)*S,19*S,3*S);
-        UI.symbol({L,T,19,19},glyph,menu::Ink::Paper);
-        UI.text(L+25,T,14,Label,menu::Ink::Paper);
+        UI.symbol({L,T,19,19},glyph,menu::Ink::Background);
+        UI.text(L+25,T,14,Label,menu::Ink::Background);
     };
     Key(48,top+36,Solid,"建物・樹木など",menu::Glyph::Building);
     Key(184,top+36,BodyColor,"身体",menu::Glyph::Person);

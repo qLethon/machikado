@@ -356,7 +356,7 @@ UTexture2D* GetCoverageTile(FMapwarPinTileTextures& textures,const pinmap::Tile&
     textures.CheckedLayers |= bit;
     return textures.Coverage[layerIndex];
 }
-const FLinearColor Ink(FColor(12, 18, 26, 255)), Mint(FColor(46, 229, 181, 255));
+const FLinearColor Ink(FColor(20, 18, 31, 255)), Mint(FColor(200, 255, 0, 255));
 } // namespace
 AMapwarMode::AMapwarMode() {
     PlayerControllerClass = AMapwarController::StaticClass();
@@ -403,9 +403,12 @@ void AMapwarController::BeginPlay() {
         FName(TEXT("Regular")),FPaths::EngineContentDir()/TEXT("Slate/Fonts/DroidSansFallback.ttf"),
         EFontHinting::Default,EFontLoadingPolicy::LazyLoad);
     Game.screen=district::Screen::Start;
+    Updater.Initialize();
+    Updater.MaybeAutoCheck();
     SwitchInput();
 }
 void AMapwarController::EndPlay(const EEndPlayReason::Type Reason) {
+    Updater.Shutdown();
     FlushFrameTelemetry(FPlatformTime::Seconds(),true);
     StopNoxVoice();
     EndProfileEdit();
@@ -1841,6 +1844,61 @@ void AMapwarController::ObserveFrameStart(double Now) {
     t.PreviousActive=false;
     t.LastHudMs=0;
 }
+bool AMapwarController::UpdateMenuInput(float X,float Y,bool Click) {
+    if (!LoadError.IsEmpty()) return false;
+    const auto hit=[&](menu::Rect r){ return Click && r.contains(X,Y); };
+    const auto pressed=[&](FKey key){ return WasInputKeyJustPressed(key); };
+    if (Updater.IsModalOpen()) {
+        const auto st=Updater.GetState();
+        const bool busy=st==menu::UpdateState::Downloading || st==menu::UpdateState::Verifying || st==menu::UpdateState::Extracting;
+        if (st==menu::UpdateState::Restarting) return true;
+        if (pressed(EKeys::Escape) || hit(menu::updateClose)) {
+            if (busy) Updater.CancelUpdate();
+            else Updater.CloseModal();
+            return true;
+        }
+        if (busy) {
+            if (hit(menu::updateSecondary)) Updater.CancelUpdate();
+            return true;
+        }
+        if (st==menu::UpdateState::Available) {
+            if (pressed(EKeys::Enter) || hit(menu::updatePrimary)) {
+                if (Updater.CanApply()) Updater.StartUpdate();
+            } else if (pressed(EKeys::R) || hit(menu::updateSecondary)) {
+                Updater.CheckForUpdates(true);
+            }
+            return true;
+        }
+        if (st==menu::UpdateState::Failed) {
+            if (pressed(EKeys::Enter) || hit(menu::updatePrimary)) {
+                if (Updater.CanApply()) Updater.StartUpdate();
+                else Updater.CheckForUpdates(true);
+            } else if (hit(menu::updateSecondary)) {
+                Updater.CloseModal();
+            }
+            return true;
+        }
+        if (st==menu::UpdateState::Checking) {
+            if (hit(menu::updateSecondary)) Updater.CloseModal();
+            return true;
+        }
+        if (pressed(EKeys::Enter) || hit(menu::updatePrimary)) {
+            Updater.CheckForUpdates(true);
+        } else if (hit(menu::updateSecondary)) {
+            Updater.CloseModal();
+        }
+        return true;
+    }
+    const bool atSettingsMain=MouseSettings.opened && !Bindings.Open && !MouseSettings.graphicsOpen;
+    const bool atTitleMain=Game.screen==district::Screen::Start && !ProfileOpen && !EquipmentOpen && !MouseSettings.opened;
+    if (!atTitleMain && !atSettingsMain) return false;
+    const menu::Rect trigger=atSettingsMain ? menu::updateSettings : menu::updateStart;
+    if (pressed(EKeys::U) || hit(trigger)) {
+        Updater.OpenModal();
+        return true;
+    }
+    return false;
+}
 void AMapwarController::PlayerTick(float Dt) {
     const double tickStarted=FPlatformTime::Seconds();
     Super::PlayerTick(Dt);
@@ -1894,11 +1952,19 @@ void AMapwarController::PlayerTick(float Dt) {
     MenuPointer = FVector2D(MX, MY);
     const double now=FPlatformTime::Seconds();
     if (now>=NextProfileFlush) {Profiles.Flush(); NextProfileFlush=now+2.;}
+    bool RequestUpdateQuit=false;
+    Updater.Tick(Dt,RequestUpdateQuit);
+    if (RequestUpdateQuit) {
+        Profiles.Flush();
+        UKismetSystemLibrary::QuitGame(this,this,EQuitPreference::Quit,false);
+        return;
+    }
     if (Builder) {
         Builder->Tick(*this,Dt,MX,MY,Click);
         if (Builder->IsClosed()) { Builder.Reset(); SwitchInput(); }
         return;
     }
+    if (UpdateMenuInput(MX,MY,Click)) return;
     if (Before==Screen::Start && !EquipmentOpen && !MouseSettings.opened && LoadError.IsEmpty() && ProfileInput(MX,MY,Click)) return;
     const bool AtStart = Before == Screen::Start;
     if ((AtStart || Before==Screen::Map) && LoadError.IsEmpty()) {
@@ -2112,14 +2178,14 @@ void AMapwarHUD::DrawHUD() {
     }
     const float scale=FMath::Min(Canvas->ClipX/1280.f,Canvas->ClipY/720.f);
     if (!FrameRateText.IsEmpty()) {
-        const menu::Rect pill{8.f,6.f,76.f,22.f};
-        visualui::surface(Canvas,pill,menu::SurfaceKind::HudGlass,Mint,5.f,scale,0.f,0.f);
-        DrawRect(Mint,15.f*scale,14.f*scale,5.f*scale,5.f*scale);
+        const menu::Rect pill{8.f,6.f,78.f,22.f};
+        visualui::surface(Canvas,pill,menu::SurfaceKind::CreamPill,Mint,11.f,scale,0.f,0.f);
+        DrawRect(FLinearColor(FColor(255,46,147,255)),15.f*scale,14.f*scale,6.f*scale,6.f*scale);
         if (PC->RoomFont) {
-            visualui::centeredText(Canvas,PC->RoomFont,{22.f,6.f,58.f,22.f},TCHAR_TO_UTF8(*FrameRateText),12.f,
-                FLinearColor(FColor(232,242,248,255)),true,scale,0.f,0.f);
+            visualui::centeredText(Canvas,PC->RoomFont,{22.f,6.f,60.f,22.f},TCHAR_TO_UTF8(*FrameRateText),12.f,
+                Ink,false,scale,0.f,0.f);
         } else {
-            DrawText(FrameRateText,FLinearColor::White,24*scale,8*scale,GEngine->GetMediumFont(),scale*.9f);
+            DrawText(FrameRateText,Ink,24*scale,8*scale,GEngine->GetMediumFont(),scale*.9f);
         }
     }
 }
@@ -2140,25 +2206,34 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
     const auto srgb=[](uint8 r,uint8 g,uint8 b,uint8 a=255) {
         FLinearColor c(FColor(r,g,b,a)); c.A=a/255.f; return c;
     };
+    // Theme 02: POP STREET — MACHIKADO SPLASH!
     const FLinearColor Palette[] = {
-        Ink,                                 // Background (#0C121A)
-        srgb(22,32,45,244),                  // Panel (#16202D)
-        srgb(242,246,250,255),               // Paper (#F2F6FA)
-        srgb(148,168,186,255),               // Muted (#94A8BA)
-        Mint,                                // Mint (#2EE5B5)
-        srgb(255,118,66,255),                // Orange (#FF7642)
-        srgb(44,60,78,255),                  // Grid (#2C3C4E)
-        srgb(11,17,25,212),                  // Glass (#0B1119 @ 83%)
-        srgb(255,248,232,248),               // Cream
-        srgb(18,62,70,242),                  // Teal (#123E46)
-        srgb(126,226,204,255),               // Seafoam (#7EE2CC)
-        srgb(124,152,172,255),               // Rule
+        Ink,                                 // Background (#14121F Deep Ink Black)
+        srgb(27,23,46,255),                  // Panel (#1B172E Armory Deep Plum)
+        srgb(255,253,245,255),               // Paper (#FFFDF5 Warm Cream White)
+        srgb(110,104,133,255),               // Muted (#6E6885 Plum Muted)
+        Mint,                                // Mint (#C8FF00 Electric Lime)
+        srgb(255,107,0,255),                 // Orange (#FF6B00 Pop Orange)
+        srgb(45,41,66,255),                  // Grid (#2D2942 Dark Plum Rule)
+        srgb(20,18,31,232),                  // Glass (#14121F @ 91%)
+        srgb(255,253,245,255),               // Cream (#FFFDF5 Sticker Paper)
+        srgb(35,32,54,255),                  // Teal (#232036 Dark Plum Chip)
+        srgb(0,229,255,255),                 // Seafoam (#00E5FF Electric Cyan)
+        srgb(230,226,211,255),               // Rule (#E6E2D3 Cream Divider)
         FLinearColor(pinmap::coverageBasic),
         FLinearColor(pinmap::coverageDetailed),
-        FLinearColor(FColor(57,120,186)),
-        FLinearColor(FColor(179,64,131)),
-        srgb(255,88,108,255),                // RedTeam (#FF586C)
-        srgb(74,178,255,255)                 // BlueTeam (#4AB2FF)
+        srgb(0,229,255,255),                 // BuildingLod3 (#00E5FF Cyan Chip)
+        srgb(255,46,147,255),                // BuildingLod4 (#FF2E93 Pink Chip)
+        srgb(255,46,147,255),                // RedTeam (#FF2E93 Hot Street Pink)
+        srgb(0,200,255,255),                 // BlueTeam (#00C8FF Electric Cyan)
+        srgb(255,46,147,255),                // Pink (#FF2E93 Hot Pink)
+        srgb(91,85,112,255),                 // SubInk (#5B5570 Light-surface subtext)
+        srgb(181,174,201,255),               // DarkSub (#B5AEC9 Dark-surface subtext)
+        srgb(0,149,217,255),                 // CyanInk (#0095D9 High-contrast cyan on cream)
+        srgb(118,176,0,255)                  // LimeInk (#76B000 High-contrast lime on cream)
+    };
+    const auto lightText=[](menu::Ink c) {
+        return c==menu::Ink::Paper || c==menu::Ink::Cream || c==menu::Ink::Mint || c==menu::Ink::Seafoam || c==menu::Ink::DarkSub;
     };
     const auto drawPostcard=[&]() {
         const int idx=PC->Room.LocalCharacter();
@@ -2178,8 +2253,8 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
                 auto Font=PC->RoomFont->GetLegacySlateFontInfo();
                 Font.Size=FMath::Max(1.f,Font.Size*size*S/21.f);
                 FCanvasTextItem Item(FVector2D(X+l*S,Y+t*S),FText::FromString(UTF8_TO_TCHAR(str)),Font,Palette[int(c)]);
-                if (c!=menu::Ink::Background)
-                    Item.EnableShadow(FLinearColor(0.f,0.f,0.f,.58f),FVector2D(FMath::Max(1.f,S),FMath::Max(1.f,S)));
+                if (lightText(c))
+                    Item.EnableShadow(FLinearColor(0.03f,0.02f,0.05f,.68f),FVector2D(FMath::Max(1.f,1.2f*S),FMath::Max(1.f,1.2f*S)));
                 Canvas->DrawItem(Item);
                 return;
             }
@@ -2213,7 +2288,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
             visualui::surface(Canvas,r,k,Palette[int(accent)],radius,S,X,Y);
         },
         [&](menu::Rect r,const char* str,float size,menu::Ink c) {
-            visualui::centeredText(Canvas,PC->RoomFont,r,str,size,Palette[int(c)],c!=menu::Ink::Background,S,X,Y);
+            visualui::centeredText(Canvas,PC->RoomFont,r,str,size,Palette[int(c)],lightText(c),S,X,Y);
         },
         [&](menu::Rect r,float amount,menu::Ink c,int steps) {
             visualui::progressBar(Canvas,r,amount,Palette[int(c)],steps,S,X,Y);
@@ -2238,10 +2313,16 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
     }
     if (!PC->LoadError.IsEmpty()) {
         UI.drawBackdrop();
-        UI.panelBox({48,144,1184,220},menu::SurfaceKind::Modal,menu::Ink::Orange,10.f);
+        UI.panelBox({48,144,1184,220},menu::SurfaceKind::Modal,menu::Ink::Orange,16.f);
         UI.symbol({76,184,84,84},menu::Glyph::Warning,menu::Ink::Orange);
-        Label(PC->LoadError, 184, 214, 20, Mint);
+        Label(PC->LoadError, 184, 214, 20, Ink);
         UI.action(G.screen==Screen::Start ? menu::quitStart : menu::quitHome,menu::Glyph::Exit,"終了","Q",menu::Style::Primary);
+        return;
+    }
+    if (PC->Updater.IsModalOpen()) {
+        UI.drawBackdrop();
+        const auto UpdateView=PC->Updater.BuildView();
+        UI.updateModal(UpdateView);
         return;
     }
     if (PC->EquipmentOpen && (G.screen==Screen::Start || G.screen==Screen::Map)) {
@@ -2253,7 +2334,10 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         UI.drawBackdrop();
         if (PC->Bindings.Open) UI.bindings(PC->Bindings);
         else if (PC->MouseSettings.graphicsOpen) UI.graphics(PC->MouseSettings,PC->DisplaySettings);
-        else UI.settings(PC->MouseSettings,PC->DisplaySettings,GameVersionLabel(),&PC->Bindings);
+        else {
+            const auto UpdateView=PC->Updater.BuildView();
+            UI.settings(PC->MouseSettings,PC->DisplaySettings,GameVersionLabel(),&PC->Bindings,&UpdateView);
+        }
         return;
     }
     if (G.screen == Screen::Start) {
@@ -2262,8 +2346,12 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
             UI.drawBackdrop();
             DrawProfile(*PC,UI);
         } else {
-            const auto player=FString::Printf(TEXT("Lv. %d    %s"),district::playerLevel(PC->Profiles.Experience),*PC->Profiles.Current.Name);
-            UI.startMenu(TCHAR_TO_UTF8(*PC->Room.Notice),GameVersionLabel(),TCHAR_TO_UTF8(*player));
+            const int lv=district::playerLevel(PC->Profiles.Experience);
+            const int64 startXp=district::levelStart(lv), nextXp=district::levelStart(lv+1);
+            const float xpFrac=lv==district::maxPlayerLevel ? 1.f : FMath::Clamp(float(PC->Profiles.Experience-startXp)/float(FMath::Max<int64>(1,nextXp-startXp)),0.f,1.f);
+            const auto UpdateView=PC->Updater.BuildView();
+            UI.startMenu(TCHAR_TO_UTF8(*PC->Room.Notice),GameVersionLabel(),TCHAR_TO_UTF8(*PC->Profiles.Current.Name),
+                         lv,xpFrac,PC->Profiles.ToyPoints,PC->Room.LocalCharacter(),&UpdateView);
         }
         return;
     }
@@ -2329,7 +2417,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
             return;
         }
         const int selected=PC->Room.LocalCharacter();
-        drawPostcard();
+        UI.drawHero(.92f);
         if (!solo && PC->Room.Stage!=ERoomStage::Lobby) {
             DrawRoom(PC,S,X,Y,UI);
             UI.quit(menu::quitPrompt);
@@ -2376,7 +2464,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
     if (G.screen != Screen::Play) {
         if (G.screen==Screen::Result) {
             DrawRect(Ink,0,0,W,H);
-            UI.drawHero(.86f);
+            UI.drawBackdrop();
             if (PC->MatchResult) DrawMatchResult(*PC->MatchResult,UI);
             return;
         }

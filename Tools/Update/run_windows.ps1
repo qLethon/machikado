@@ -1,12 +1,60 @@
 # Windows PowerShell 5.1. The portable launcher and source checkout share one
 # per-user installation, so updates keep the same executable/firewall path.
-param([string]$SeedFolder, [string]$District, [switch]$UpdateOnly)
+param(
+    [string]$SeedFolder,
+    [string]$District,
+    [switch]$UpdateOnly,
+    [switch]$StageOnly,
+    [switch]$ApplyStaged,
+    [int]$WaitForPid = 0,
+    [switch]$Restart,
+    [string]$StatusFile,
+    [string]$CancelFile,
+    [string]$ExpectedCommit
+)
 $ErrorActionPreference = 'Stop'
 $Repository = 'qLethon/machikado'
 $ArchiveName = 'Mapwar-Online-Windows.zip'
 $Marker = 'machikado-release.json'
+$StagedMarker = 'staged-release.json'
 $RequiredFiles = @('Mapwar.exe','Mapwar/Binaries/Win64/Mapwar.exe','Mapwar/Content/Paks/Mapwar-Windows.pak',
     'Mapwar/Content/Paks/Mapwar-Windows.ucas','Mapwar/Content/Paks/Mapwar-Windows.utoc','Play-UE.cmd','Tools/Update/run_windows.ps1')
+
+function Write-UpdateStatus([string]$Path,[string]$Phase,[int]$Percent,[long]$Downloaded,[long]$Total,[string]$Commit='',[string]$Tag='',[string]$Message='') {
+    if (!$Path) { return }
+    $parent = [IO.Path]::GetDirectoryName($Path)
+    if ($parent) { [IO.Directory]::CreateDirectory($parent) | Out-Null }
+    $payload = [ordered]@{
+        phase = $Phase
+        percent = [Math]::Max(0,[Math]::Min(100,$Percent))
+        downloaded = [Math]::Max([long]0,$Downloaded)
+        total = [Math]::Max([long]0,$Total)
+        commit = $Commit
+        tag = $Tag
+        message = $Message
+    } | ConvertTo-Json -Compress
+    $temp = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
+    [IO.File]::WriteAllText($temp,$payload,[Text.UTF8Encoding]::new($false))
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        try {
+            if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temp,$Path,[System.Management.Automation.Language.NullString]::Value) }
+            else { [IO.File]::Move($temp,$Path) }
+            return
+        } catch [IO.IOException] {
+            Start-Sleep -Milliseconds 30
+        }
+    }
+    if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
+}
+
+function Test-UpdateCancelled([string]$CancelPath) {
+    return [bool]($CancelPath -and [IO.File]::Exists($CancelPath))
+}
+
+function Remove-StagedMarker([string]$Root) {
+    $file = Join-Path $Root $StagedMarker
+    if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) }
+}
 
 function Get-PayloadPath([string]$Root, [string]$Relative) {
     if (!$Relative -or $Relative -match '[\\:<>"|?*\x00-\x1F]' -or $Relative -match '(^|/)(\.\.?|)(/|$)' -or
@@ -60,8 +108,57 @@ function Get-LatestRelease {
               size=[long]$zip[0].size; hash=$hash; private=$private }
 }
 
-function Save-Asset($Release, [string]$Name, [string]$Destination) {
+function Format-ProcessArg([string]$Value) {
+    if ($Value -match '[\s"]') { return '"' + ($Value -replace '(\\*)"','$1$1\"') + '"' }
+    return $Value
+}
+
+function Save-Asset($Release, [string]$Name, [string]$Destination, [string]$StatusPath = '', [string]$CancelPath = '') {
     if ([IO.File]::Exists($Destination)) { [IO.File]::Delete($Destination) }
+    $trackProgress = [bool](($StatusPath -or $CancelPath) -and $Name -eq $ArchiveName)
+    if ($trackProgress) {
+        if ($Release.private) {
+            $exe = 'gh.exe'
+            $procArgs = @('release','download',$Release.tag,'--repo',$Repository,'--pattern',$Name,'--output',$Destination)
+        } else {
+            $exe = 'curl.exe'
+            $url = "https://github.com/$Repository/releases/download/$($Release.tag)/$Name"
+            $procArgs = @('--fail','--location','--silent','--show-error','--connect-timeout','10','--speed-time','45',
+                '--speed-limit','1024','--retry','1','--proto','=https','--proto-redir','=https','--output',$Destination,$url)
+        }
+        $argLine = ($procArgs | ForEach-Object { Format-ProcessArg $_ }) -join ' '
+        $proc = Start-Process -FilePath $exe -ArgumentList $argLine -WindowStyle Hidden -PassThru
+        try {
+            $total = [long]$Release.size
+            Write-UpdateStatus $StatusPath 'downloading' 0 0 $total $Release.commit $Release.tag ''
+            while (!$proc.HasExited) {
+                if (Test-UpdateCancelled $CancelPath) {
+                    try { $proc.Kill() } catch { }
+                    try { $proc.WaitForExit(3000) | Out-Null } catch { }
+                    if ([IO.File]::Exists($Destination)) { [IO.File]::Delete($Destination) }
+                    throw 'Update cancelled.'
+                }
+                $bytes = [long]0
+                if ([IO.File]::Exists($Destination)) {
+                    try { $bytes = [IO.FileInfo]::new($Destination).Length } catch { }
+                }
+                $pct = if ($total -gt 0) { [Math]::Min(99,[int][Math]::Floor($bytes * 100.0 / $total)) } else { 0 }
+                Write-UpdateStatus $StatusPath 'downloading' $pct $bytes $total $Release.commit $Release.tag ''
+                Start-Sleep -Milliseconds 200
+            }
+            $proc.WaitForExit()
+            if (Test-UpdateCancelled $CancelPath) {
+                if ([IO.File]::Exists($Destination)) { [IO.File]::Delete($Destination) }
+                throw 'Update cancelled.'
+            }
+            if ($proc.ExitCode -ne 0) { throw "Could not download $Name." }
+            $finalBytes = if ([IO.File]::Exists($Destination)) { [IO.FileInfo]::new($Destination).Length } else { $total }
+            Write-UpdateStatus $StatusPath 'downloading' 100 $finalBytes $total $Release.commit $Release.tag ''
+        } finally {
+            $proc.Dispose()
+        }
+        return
+    }
     if ($Release.private) {
         & gh.exe release download $Release.tag --repo $Repository --pattern $Name --output $Destination
     } else {
@@ -72,7 +169,7 @@ function Save-Asset($Release, [string]$Name, [string]$Destination) {
     if ($LASTEXITCODE) { throw "Could not download $Name." }
 }
 
-function Expand-Release($Release,[string]$Root,[string]$Incoming) {
+function Expand-Release($Release,[string]$Root,[string]$Incoming,[string]$StatusPath = '',[string]$CancelPath = '') {
     $archive = Join-Path $Root 'update.zip'
     $checksum = Join-Path $Root 'checksum.txt'
     try {
@@ -83,18 +180,35 @@ function Expand-Release($Release,[string]$Root,[string]$Incoming) {
             if ($sidecar -notmatch ('^([0-9a-f]{64})(?:\s+\*?'+[regex]::Escape($ArchiveName)+')?$')) { throw 'Invalid SHA-256 checksum.' }
             $hash = $Matches[1]
         }
+        if (Test-UpdateCancelled $CancelPath) { throw 'Update cancelled.' }
         Write-Host ('Downloading Windows update ({0:N0} MB)...' -f ($Release.size/1MB))
-        Save-Asset $Release $ArchiveName $archive
+        if ($StatusPath -or $CancelPath) {
+            Save-Asset $Release $ArchiveName $archive $StatusPath $CancelPath
+        } else {
+            Save-Asset $Release $ArchiveName $archive
+        }
+        if (Test-UpdateCancelled $CancelPath) { throw 'Update cancelled.' }
+        Write-UpdateStatus $StatusPath 'verifying' 0 $Release.size $Release.size $Release.commit $Release.tag ''
         if ((Get-Item -LiteralPath $archive).Length -ne $Release.size -or (Get-FileHash -LiteralPath $archive).Hash -ne $hash) {
             throw 'The Windows ZIP did not pass SHA-256 verification.'
         }
+        Write-UpdateStatus $StatusPath 'verifying' 100 $Release.size $Release.size $Release.commit $Release.tag ''
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zip = [IO.Compression.ZipFile]::OpenRead($archive)
         try {
+            $entryTotal = [Math]::Max(1,$zip.Entries.Count)
+            $entryIndex = 0
+            Write-UpdateStatus $StatusPath 'extracting' 0 $Release.size $Release.size $Release.commit $Release.tag ''
             foreach ($entry in $zip.Entries) {
+                if (Test-UpdateCancelled $CancelPath) { throw 'Update cancelled.' }
                 $target = Get-PayloadPath $Incoming $entry.FullName
                 [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
                 [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$target,$false)
+                $entryIndex++
+                if ($StatusPath -and ($entryIndex -eq $entryTotal -or ($entryIndex % 25) -eq 0)) {
+                    $pct = [int][Math]::Floor($entryIndex * 100.0 / $entryTotal)
+                    Write-UpdateStatus $StatusPath 'extracting' $pct $Release.size $Release.size $Release.commit $Release.tag ''
+                }
             }
         } finally { $zip.Dispose() }
         $info = Read-Release $Incoming
@@ -163,6 +277,22 @@ function Restore-Installation([string]$Root) {
     }
 }
 
+function Move-DirectoryWithRetry([string]$Source,[string]$Destination) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(5)
+    while ($true) {
+        try {
+            [IO.Directory]::Move($Source,$Destination)
+            return
+        } catch [IO.IOException] {
+            if ([DateTime]::UtcNow -ge $deadline) { throw }
+            Start-Sleep -Milliseconds 250
+        } catch [UnauthorizedAccessException] {
+            if ([DateTime]::UtcNow -ge $deadline) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
 function Install-WindowsRelease([string]$Root,[string]$Seed,[switch]$RequireUpdate) {
     $current = Join-Path $Root 'Windows'
     $previous = Join-Path $Root 'previous'
@@ -183,6 +313,7 @@ function Install-WindowsRelease([string]$Root,[string]$Seed,[switch]$RequireUpda
         $needDownload = !$useSeed
     }
     if (!$needDownload -and !$useSeed) { return }
+    Remove-StagedMarker $Root
     Remove-WorkDirectory $Root 'incoming'
     [IO.Directory]::CreateDirectory($incoming) | Out-Null
     if ($needDownload) {
@@ -198,9 +329,9 @@ function Install-WindowsRelease([string]$Root,[string]$Seed,[switch]$RequireUpda
     } else { Copy-Seed $Seed $source $incoming }
     if (!$installed -and $Seed) { Copy-InitialSaved (Join-Path $Seed 'Mapwar/Saved') (Join-Path $incoming 'Mapwar/Saved') }
     Remove-WorkDirectory $Root 'previous'
-    if ($installed) { [IO.Directory]::Move($current,$previous) }
+    if ($installed) { Move-DirectoryWithRetry $current $previous }
     try {
-        [IO.Directory]::Move($incoming,$current)
+        Move-DirectoryWithRetry $incoming $current
         Restore-Installation $Root
     } catch {
         Restore-Installation $Root
@@ -208,7 +339,141 @@ function Install-WindowsRelease([string]$Root,[string]$Seed,[switch]$RequireUpda
     }
 }
 
-function Start-Machikado([string]$Seed,[string]$DistrictPath,[switch]$UpdateOnly) {
+function Stage-WindowsRelease([string]$Root,[string]$StatusPath = '',[string]$CancelPath = '',[string]$Expected = '') {
+    $current = Join-Path $Root 'Windows'
+    $incoming = Join-Path $Root 'incoming'
+    Assert-PlainDirectory $Root
+    Assert-PlainDirectory $incoming
+    if ($Expected -and $Expected -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid expected commit.' }
+    try {
+        Write-UpdateStatus $StatusPath 'checking' 0 0 0 '' '' ''
+        $latest = Get-LatestRelease
+        if ($Expected -and $latest.commit -cne $Expected) {
+            throw 'The latest release changed on GitHub. Check for updates again.'
+        }
+        $installed = Read-Release $current
+        if ($installed -and $installed.commit -ceq $latest.commit) {
+            Remove-StagedMarker $Root
+            $receipt = [ordered]@{
+                schema = 1
+                commit = $latest.commit
+                tag = $latest.tag
+                staged_utc = [DateTime]::UtcNow.ToString('o')
+                already_installed = $true
+            }
+            [IO.File]::WriteAllText((Join-Path $Root $StagedMarker),($receipt | ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
+            Write-UpdateStatus $StatusPath 'staged' 100 $latest.size $latest.size $latest.commit $latest.tag ''
+            return $latest
+        }
+        Remove-StagedMarker $Root
+        Remove-WorkDirectory $Root 'incoming'
+        [IO.Directory]::CreateDirectory($incoming) | Out-Null
+        Expand-Release $latest $Root $incoming $StatusPath $CancelPath
+        $receipt = [ordered]@{
+            schema = 1
+            commit = $latest.commit
+            tag = $latest.tag
+            staged_utc = [DateTime]::UtcNow.ToString('o')
+            already_installed = $false
+        }
+        [IO.File]::WriteAllText((Join-Path $Root $StagedMarker),($receipt | ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
+        Write-UpdateStatus $StatusPath 'staged' 100 $latest.size $latest.size $latest.commit $latest.tag ''
+        return $latest
+    } catch {
+        $err = $_.Exception.Message
+        Remove-StagedMarker $Root
+        try { Remove-WorkDirectory $Root 'incoming' } catch { }
+        if ($err -eq 'Update cancelled.' -or (Test-UpdateCancelled $CancelPath)) {
+            Write-UpdateStatus $StatusPath 'cancelled' 0 0 0 '' '' ''
+            return $null
+        }
+        Write-UpdateStatus $StatusPath 'failed' 0 0 0 '' '' $err
+        throw
+    }
+}
+
+function Wait-ForGameExit([string]$CurrentFolder,[int]$PidToWait = 0,[int]$TimeoutSeconds = 45) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while ($true) {
+        $alive = $false
+        if ($PidToWait -gt 0) {
+            try {
+                $p = Get-Process -Id $PidToWait -ErrorAction Stop
+                if (!$p.HasExited) { $alive = $true }
+            } catch { }
+        }
+        if (!$alive -and $CurrentFolder) {
+            $running = @(Get-Process -Name Mapwar -ErrorAction SilentlyContinue | Where-Object {
+                $_.Path -and $_.Path.StartsWith($CurrentFolder+'\',[StringComparison]::OrdinalIgnoreCase)
+            })
+            if ($running.Count -gt 0) { $alive = $true }
+        }
+        if (!$alive) { return }
+        if ([DateTime]::UtcNow -ge $deadline) {
+            throw 'Timed out waiting for Mapwar to close before applying the update.'
+        }
+        Start-Sleep -Milliseconds 200
+    }
+}
+
+function Complete-StagedRelease([string]$Root,[string]$Seed = '',[string]$StatusPath = '') {
+    $current = Join-Path $Root 'Windows'
+    $previous = Join-Path $Root 'previous'
+    $incoming = Join-Path $Root 'incoming'
+    $markerFile = Join-Path $Root $StagedMarker
+    Restore-Installation $Root
+    if (![IO.File]::Exists($markerFile)) { throw 'No staged Windows update is ready.' }
+    $receipt = [IO.File]::ReadAllText($markerFile) | ConvertFrom-Json
+    if ($receipt.schema -ne 1 -or $receipt.commit -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid staged release receipt.' }
+    try {
+        if ($receipt.already_installed) {
+            $installed = Read-Release $current
+            if (!$installed -or $installed.commit -cne $receipt.commit) { throw 'Installed release no longer matches the staged commit.' }
+            Remove-StagedMarker $Root
+            Write-UpdateStatus $StatusPath 'restarting' 100 0 0 $receipt.commit ([string]$receipt.tag) ''
+            return $current
+        }
+        $info = Read-Release $incoming
+        if (!$info -or $info.commit -cne $receipt.commit) { throw 'Staged Windows release is incomplete or mismatched.' }
+        foreach ($file in $info.files) {
+            if (![IO.File]::Exists((Get-PayloadPath $incoming $file))) { throw "Missing release file: $file" }
+        }
+        $installed = Read-Release $current
+        if (!$installed -and [IO.Directory]::Exists($current)) { throw 'Existing destination is not a managed release.' }
+        if (!$installed -and $Seed) { Copy-InitialSaved (Join-Path $Seed 'Mapwar/Saved') (Join-Path $incoming 'Mapwar/Saved') }
+        Write-UpdateStatus $StatusPath 'applying' 100 0 0 $receipt.commit ([string]$receipt.tag) ''
+        Remove-WorkDirectory $Root 'previous'
+        if ($installed) { Move-DirectoryWithRetry $current $previous }
+        try {
+            Move-DirectoryWithRetry $incoming $current
+            Restore-Installation $Root
+        } catch {
+            Restore-Installation $Root
+            throw
+        }
+        $verified = Read-Release $current
+        if (!$verified -or $verified.commit -cne $receipt.commit) { throw 'Installed release failed post-swap verification.' }
+        Remove-StagedMarker $Root
+        Write-UpdateStatus $StatusPath 'restarting' 100 0 0 $receipt.commit ([string]$receipt.tag) ''
+        return $current
+    } catch {
+        Write-UpdateStatus $StatusPath 'failed' 0 0 0 $receipt.commit ([string]$receipt.tag) $_.Exception.Message
+        throw
+    }
+}
+
+function Start-Machikado(
+    [string]$Seed,
+    [string]$DistrictPath,
+    [switch]$UpdateOnly,
+    [switch]$StageOnly,
+    [switch]$ApplyStaged,
+    [int]$WaitForPid = 0,
+    [switch]$Restart,
+    [string]$StatusFile = '',
+    [string]$CancelFile = '',
+    [string]$ExpectedCommit = ''
+) {
     $root = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MachikadoLauncher'
     $current = Join-Path $root 'Windows'
     Assert-PlainDirectory $root
@@ -223,6 +488,27 @@ function Start-Machikado([string]$Seed,[string]$DistrictPath,[switch]$UpdateOnly
         }
     }
     try {
+        if ($StageOnly) {
+            $staged = Stage-WindowsRelease $root $StatusFile $CancelFile $ExpectedCommit
+            if ($staged) { Write-Host "Staged $($staged.commit) in $root" }
+            return
+        }
+        if ($ApplyStaged) {
+            Wait-ForGameExit $current $WaitForPid 45
+            [void](Complete-StagedRelease $root $Seed $StatusFile)
+            if ($Restart) {
+                $game = Join-Path $current 'Mapwar.exe'
+                if (![IO.File]::Exists($game)) { throw 'Updated Mapwar.exe was not found.' }
+                $options = @{FilePath=$game; WorkingDirectory=[IO.Path]::GetDirectoryName($game)}
+                if ($DistrictPath) {
+                    $map = (Resolve-Path -LiteralPath $DistrictPath).Path
+                    if (![IO.File]::Exists((Join-Path $map 'district.nav'))) { throw 'The selected folder has no district.nav.' }
+                    $options.ArgumentList = '-MapwarDistrict="' + $map.TrimEnd('\') + '"'
+                }
+                Start-Process @options
+            }
+            return
+        }
         $running = @(Get-Process -Name Mapwar -ErrorAction SilentlyContinue | Where-Object {
             $_.Path -and $_.Path.StartsWith($current+'\',[StringComparison]::OrdinalIgnoreCase)
         })
@@ -252,4 +538,6 @@ function Start-Machikado([string]$Seed,[string]$DistrictPath,[switch]$UpdateOnly
     } finally { $lock.Dispose() }
 }
 
-if ($MyInvocation.InvocationName -ne '.') { Start-Machikado $SeedFolder $District -UpdateOnly:$UpdateOnly }
+if ($MyInvocation.InvocationName -ne '.') {
+    Start-Machikado $SeedFolder $District -UpdateOnly:$UpdateOnly -StageOnly:$StageOnly -ApplyStaged:$ApplyStaged -WaitForPid $WaitForPid -Restart:$Restart -StatusFile $StatusFile -CancelFile $CancelFile -ExpectedCommit $ExpectedCommit
+}

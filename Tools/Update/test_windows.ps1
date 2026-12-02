@@ -31,12 +31,16 @@ function Get-LatestRelease {
     if ($null -eq $script:offer) { throw 'Offline fixture' }
     return $script:offer
 }
-function Save-Asset($Release,[string]$Name,[string]$Destination) {
+function Save-Asset($Release,[string]$Name,[string]$Destination,[string]$StatusPath='',[string]$CancelPath='') {
+    if ($CancelPath -and [IO.File]::Exists($CancelPath)) { throw 'Update cancelled.' }
     if ($Name -eq "$ArchiveName.sha256") {
         [IO.File]::WriteAllText($Destination,((Get-FileHash -LiteralPath $script:asset).Hash+"  $ArchiveName"))
     } else {
         $script:downloads++
         [IO.File]::Copy($script:asset,$Destination,$true)
+        if ($StatusPath) {
+            Write-UpdateStatus $StatusPath 'downloading' 100 $Release.size $Release.size $Release.commit ([string]$Release.tag) ''
+        }
     }
 }
 $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ('machikado-update-test-'+[guid]::NewGuid().ToString('N'))
@@ -102,6 +106,30 @@ try {
     $script:offer.commit='4'*40
     Install-WindowsRelease $root $seed
     Assert ((Read-Release $current).commit -eq $second) 'Release identity is checked before activation'
+    # Staged in-game update flow: download + verify + extract while Windows stays untouched, then atomic apply.
+    $statusJson = Join-Path $fixtureRoot 'update-status.json'
+    $cancelFlag = Join-Path $fixtureRoot 'update.cancel'
+    $script:offer = @{commit=$third; tag="windows-$third"; size=(Get-Item $script:asset).Length; hash='b'*64; private=$false}
+    $stageFailed = $false
+    try { [void](Stage-WindowsRelease $root $statusJson '' $third) } catch { $stageFailed = $true }
+    $st = [IO.File]::ReadAllText($statusJson) | ConvertFrom-Json
+    Assert ($stageFailed -and $st.phase -eq 'failed' -and (Read-Release $current).commit -eq $second -and !(Test-Path (Join-Path $root $StagedMarker))) 'Staged SHA-256 failure reports failed status and keeps active installation intact'
+    $script:offer.hash = (Get-FileHash $script:asset).Hash
+    [IO.File]::WriteAllText($cancelFlag,'1')
+    $cancelled = Stage-WindowsRelease $root $statusJson $cancelFlag $third
+    $st = [IO.File]::ReadAllText($statusJson) | ConvertFrom-Json
+    Assert ($null -eq $cancelled -and $st.phase -eq 'cancelled' -and (Read-Release $current).commit -eq $second) 'Cancelling a staged update cleans incoming files and reports cancelled'
+    [IO.File]::Delete($cancelFlag)
+    $staged = Stage-WindowsRelease $root $statusJson '' $third
+    $st = [IO.File]::ReadAllText($statusJson) | ConvertFrom-Json
+    Assert ($null -ne $staged -and $st.phase -eq 'staged' -and $st.percent -eq 100 -and (Read-Release $current).commit -eq $second -and (Read-Release (Join-Path $root 'incoming')).commit -eq $third) 'Staging prepares incoming release with progress status while active game files stay untouched'
+    [void](Complete-StagedRelease $root $seed $statusJson)
+    $st = [IO.File]::ReadAllText($statusJson) | ConvertFrom-Json
+    Assert ($st.phase -eq 'restarting' -and (Read-Release $current).commit -eq $third -and [IO.File]::ReadAllText((Join-Path $current $savedRel)) -eq 'new settings' -and !(Test-Path (Join-Path $root $StagedMarker))) 'Complete-StagedRelease atomically swaps the verified release and preserves Saved data'
+    $before = $script:downloads
+    [void](Stage-WindowsRelease $root $statusJson '' $third)
+    [void](Complete-StagedRelease $root $seed $statusJson)
+    Assert ($script:downloads -eq $before -and (Read-Release $current).commit -eq $third) 'Staging when already up to date reuses the verified installation without re-downloading'
     foreach ($bad in '/outside','D:/outside','dir/file:stream','CON.txt','A/COM1.txt','dir/','a//b','a/./b','a/../b','bad\name','Mapwar/Saved/logs') {
         $rejected=$false
         try { [void](Get-PayloadPath $root $bad) } catch { $rejected=$true }

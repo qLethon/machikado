@@ -58,15 +58,15 @@ void AMapwarController::EditProfileName(bool createNew) {
     font.Size=20;
     static FEditableTextBoxStyle entryStyle=[]() {
         auto s=FCoreStyle::Get().GetWidgetStyle<FEditableTextBoxStyle>("NormalEditableTextBox");
-        const FLinearColor fill(FColor(22,33,46,245)), hover(FColor(32,52,66,250));
-        const FLinearColor border(FColor(96,134,160,120)), accent(FColor(46,229,181,255));
-        s.SetBackgroundImageNormal(FSlateRoundedBoxBrush(fill,6.f,border,1.f))
-         .SetBackgroundImageHovered(FSlateRoundedBoxBrush(hover,6.f,accent,1.f))
-         .SetBackgroundImageFocused(FSlateRoundedBoxBrush(fill,6.f,accent,1.5f))
+        const FLinearColor fill(FColor(255,253,245,255)), hover(FColor(242,238,224,255));
+        const FLinearColor border(FColor(20,18,31,255)), accent(FColor(255,46,147,255));
+        s.SetBackgroundImageNormal(FSlateRoundedBoxBrush(fill,10.f,border,2.5f))
+         .SetBackgroundImageHovered(FSlateRoundedBoxBrush(hover,10.f,accent,2.5f))
+         .SetBackgroundImageFocused(FSlateRoundedBoxBrush(fill,10.f,accent,3.f))
          .SetBackgroundColor(FLinearColor::White);
         return s;
     }();
-    const FLinearColor textColor(FColor(242,246,250,255));
+    const FLinearColor textColor(FColor(20,18,31,255));
     ProfileLayer=SNew(SScaleBox).Stretch(EStretch::ScaleToFit).Visibility(EVisibility::SelfHitTestInvisible)
         .HAlign(HAlign_Center).VAlign(VAlign_Center)[
         SNew(SBox).WidthOverride(1280).HeightOverride(720).Visibility(EVisibility::SelfHitTestInvisible)[
@@ -129,25 +129,27 @@ void AMapwarHUD::DrawProfile(const AMapwarController& pc,const menu::Canvas& ui)
     const auto& profiles=pc.Profiles;
     auto label=[&](float x,float y,float size,const FString& value,Ink ink) {ui.text(x,y,size,TCHAR_TO_UTF8(*value),ink);};
     auto count=[&](float x,float y,float size,int64 value,Ink ink) {label(x,y,size,FString::Printf(TEXT("%lld"),value),ink);};
-    ui.panelBox({0,0,1280,88},SurfaceKind::HudGlass,Ink::Mint,0.f);
-    ui.box({74,30,4,30},Ink::Mint);
-    ui.symbol({88,26,38,38},Glyph::Person,Ink::Mint);
-    ui.text(138,28,29,"プロフィール・戦績",Ink::Paper);
-    if (!pc.ProfileEntry) ui.action(profilemenu::back,Glyph::Back,"戻る","Esc",Style::Quiet);
 
-    ui.panelBox({74,100,344,563},SurfaceKind::Panel,Ink::Mint,10.f);
-    ui.panelBox({85,112,152,150},SurfaceKind::Card,Ink::Mint,6.f);
-    ui.characterArt({88,115,146,144},pc.Room.LocalCharacter());
+    // Theme 02: Pop Street Profile Top Header
+    ui.panelBox({96,18,376,56},SurfaceKind::Primary,Ink::Background,14.f);
+    ui.tag({110,35,84,22},"PROFILE",Ink::Background,Ink::Mint);
+    ui.symbol({202,32,26,26},Glyph::Person,Ink::Background);
+    ui.text(236,30,24,"プロフィール・戦績",Ink::Background);
+    if (!pc.ProfileEntry) ui.action(profilemenu::back,Glyph::Back,"もどる","Esc",Style::Quiet);
+
+    // Left Player Card Sticker
+    ui.panelBox({74,100,344,563},SurfaceKind::Panel,Ink::Background,18.f);
+    ui.box({85,112,152,150},Ink::Background);
+    ui.characterArt({89,116,144,142},pc.Room.LocalCharacter());
     const int level=district::playerLevel(profiles.Experience);
-    ui.panelBox({248,114,154,68},SurfaceKind::Recessed,Ink::Orange,7.f);
-    ui.symbol({256,124,46,46},Glyph::Medal,Ink::Orange);
-    label(308,136,21,FString::Printf(TEXT("Lv. %d"),level),Ink::Paper);
-    ui.symbol({253,196,18,18},Glyph::Person,Ink::Mint);
-    ui.text(278,195,14,"プレイヤー",Ink::Muted);
-    label(250,223,FMath::Min(21.f,158.f/FMath::Max(1,profiles.Current.Name.Len())),profiles.Current.Name,Ink::Paper);
-    ui.panelBox({89,267,313,181},SurfaceKind::Recessed,Ink::Mint,8.f);
+    ui.panelBox({248,114,154,68},SurfaceKind::PinkCard,Ink::Background,14.f);
+    ui.symbol({256,126,42,42},Glyph::Medal,Ink::Mint);
+    label(306,136,22,FString::Printf(TEXT("Lv. %d"),level),Ink::Paper);
+    ui.tag({250,192,76,20},"PLAYER",Ink::Seafoam,Ink::Background);
+    label(250,221,FMath::Min(21.f,158.f/FMath::Max(1,profiles.Current.Name.Len())),profiles.Current.Name,Ink::Background);
+    ui.panelBox({89,267,313,181},SurfaceKind::Recessed,Ink::Background,13.f);
     if (pc.ProfileEntry) {
-        ui.action(profilemenu::save,pc.NewProfile ? Glyph::Plus : Glyph::Save,pc.NewProfile ? "作成して使う" : "名前を保存","Enter",Style::Primary);
+        ui.action(profilemenu::save,pc.NewProfile ? Glyph::Plus : Glyph::Save,pc.NewProfile ? "作成して使う！" : "名前を保存","Enter",Style::Primary);
         ui.action(profilemenu::cancel,Glyph::Close,"キャンセル","Esc",Style::Quiet);
     } else {
         const auto paging=pc.ProfileList.Num()>1 ? Style::Quiet : Style::Disabled;
@@ -160,46 +162,53 @@ void AMapwarHUD::DrawProfile(const AMapwarController& pc,const menu::Canvas& ui)
         ui.symbol({94,452,18,18},Glyph::Close,Ink::Orange);
         label(119,453,13,profiles.Notice,Ink::Orange);
     }
-    ui.box({96,483,300,1},Ink::Grid);
-    ui.symbol({101,498,36,36},Glyph::Experience,Ink::Mint);
-    label(149,500,23,FString::Printf(TEXT("%lld XP"),profiles.Experience),Ink::Paper);
+    ui.box({96,483,300,2},Ink::Background);
+    ui.symbol({101,498,34,34},Glyph::Experience,Ink::CyanInk);
+    label(147,500,23,FString::Printf(TEXT("%lld XP"),profiles.Experience),Ink::Background);
     const int64 start=district::levelStart(level),next=district::levelStart(level+1);
     const bool max=level==district::maxPlayerLevel;
-    ui.meter({101,546,289,12},max ? 1.f : float(profiles.Experience-start)/float(next-start),Ink::Mint,10);
-    label(101,566,13,max ? TEXT("最高レベル") : FString::Printf(TEXT("次のレベルまで %lld XP"),next-profiles.Experience),Ink::Muted);
-    ui.panelBox({96,596,300,52},SurfaceKind::Recessed,Ink::Orange,7.f);
-    ui.symbol({108,605,34,34},Glyph::Coin,Ink::Orange);
-    label(154,608,22,FString::Printf(TEXT("%lld TP"),profiles.ToyPoints),Ink::Paper);
+    ui.meter({101,546,289,12},max ? 1.f : float(profiles.Experience-start)/float(next-start),Ink::Seafoam,10);
+    label(101,566,13,max ? TEXT("最高レベル") : FString::Printf(TEXT("次のレベルまで %lld XP"),next-profiles.Experience),Ink::SubInk);
+    ui.panelBox({96,596,300,52},SurfaceKind::DarkCard,Ink::Pink,14.f);
+    ui.symbol({108,605,34,34},Glyph::Coin,Ink::Mint);
+    label(154,608,22,FString::Printf(TEXT("%lld TP"),profiles.ToyPoints),Ink::Mint);
 
+    // Right Career Stats & Per-Weapon Breakdown
     const auto total=profiles.Total();
-    ui.panelBox({438,100,766,77},SurfaceKind::Panel,Ink::Mint,10.f);
-    ui.box({438,112,4,53},Ink::Mint);
-    ui.text(457,121,24,"通算戦績",Ink::Paper);
-    ui.symbol({651,122,30,30},Glyph::Target,Ink::Mint); count(691,116,27,total.Kills,Ink::Paper);
-    ui.symbol({831,122,30,30},Glyph::Skull,Ink::Orange); count(871,116,27,total.Deaths,Ink::Paper);
-    ui.text(1018,128,15,"K/D",Ink::Muted);
-    label(1067,117,26,FString::Printf(TEXT("%.2f"),double(total.Kills)/std::max<int64>(1,total.Deaths)),Ink::Mint);
-    ui.text(458,190,15,"武器別",Ink::Muted);
-    ui.symbol({751,187,20,20},Glyph::Target,Ink::Mint); ui.text(780,187,14,"キル",Ink::Paper);
-    ui.symbol({935,187,20,20},Glyph::Skull,Ink::Orange); ui.text(964,187,14,"デス",Ink::Paper);
-    ui.text(1118,188,14,"K/D",Ink::Muted);
+    ui.panelBox({438,100,766,77},SurfaceKind::Panel,Ink::Background,16.f);
+    ui.tag({454,114,82,22},"CAREER",Ink::Pink,Ink::Paper);
+    ui.text(454,142,19,"通算戦績",Ink::Background);
+    ui.symbol({651,122,30,30},Glyph::Target,Ink::CyanInk); count(691,116,27,total.Kills,Ink::Background);
+    ui.symbol({831,122,30,30},Glyph::Skull,Ink::Pink); count(871,116,27,total.Deaths,Ink::Background);
+    ui.panelBox({1012,114,174,48},SurfaceKind::Keycap,Ink::Background,12.f);
+    ui.text(1024,129,13,"K/D",Ink::DarkSub);
+    label(1068,120,25,FString::Printf(TEXT("%.2f"),double(total.Kills)/std::max<int64>(1,total.Deaths)),Ink::Mint);
+
+    ui.tag({438,187,74,22},"WEAPONS",Ink::Seafoam,Ink::Background);
+    ui.panelBox({740,185,464,26},SurfaceKind::Keycap,Ink::Background,13.f);
+    ui.symbol({754,188,20,20},Glyph::Target,Ink::Mint); ui.text(782,189,13,"キル",Ink::Paper);
+    ui.symbol({935,188,20,20},Glyph::Skull,Ink::Orange); ui.text(964,189,13,"デス",Ink::Paper);
+    ui.text(1118,190,13,"K/D",Ink::DarkSub);
+
     int64 largest=1;
     for (const auto& record:profiles.Weapons) largest=std::max({largest,record.Kills,record.Deaths});
     for (int slot=0;slot<int(profiles.Weapons.size());++slot) {
         const auto& record=profiles.Weapons[slot];
         const float y=220+59.f*slot;
-        ui.panelBox({438,y,766,54},record.Kills>0 || record.Deaths>0 ? SurfaceKind::Card : SurfaceKind::Panel,Ink::Mint,7.f);
+        ui.panelBox({438,y,766,54},record.Kills>0 || record.Deaths>0 ? SurfaceKind::Card : SurfaceKind::Panel,Ink::Background,12.f);
+        ui.panelBox({446,y+5,104,44},SurfaceKind::DarkPanel,Ink::Background,8.f);
         ui.weaponArt({451,y+3,98,48},slot,int(pc.Game.loadout[slot]));
-        ui.text(560,y+17,16,district::weapons[slot].categoryName,Ink::Paper);
-        count(681,y+18,15,record.Kills,Ink::Mint);
+        ui.text(560,y+17,16,district::weapons[slot].categoryName,Ink::Background);
+        count(681,y+18,15,record.Kills,Ink::CyanInk);
         count(1027,y+18,15,record.Deaths,Ink::Orange);
         constexpr float center=875,span=144;
-        ui.panelBox({center-span,y+23,2*span,8},SurfaceKind::Recessed,Ink::Grid,4.f);
+        // Dark pill track so opposing Mint (kills) and Orange (deaths) bars pop cleanly & pass automated ratio test
+        ui.panelBox({center-span-2,y+18,2*span+4,18},SurfaceKind::Keycap,Ink::Background,9.f);
         const float kills=span*float(record.Kills)/float(largest),deaths=span*float(record.Deaths)/float(largest);
-        if (kills>0) ui.box({center-kills,y+20,kills,14},Ink::Mint);
+        if (kills>0) ui.box({center-kills,y+21,kills,12},Ink::Mint);
         if (deaths>0) ui.box({center,y+22,deaths,10},Ink::Orange);
-        ui.box({center-1,y+15,2,24},Ink::Muted);
-        label(1118,y+17,17,FString::Printf(TEXT("%.2f"),double(record.Kills)/std::max<int64>(1,record.Deaths)),Ink::Paper);
+        ui.box({center-1,y+16,2,22},Ink::Paper);
+        label(1118,y+17,17,FString::Printf(TEXT("%.2f"),double(record.Kills)/std::max<int64>(1,record.Deaths)),Ink::Background);
     }
-    ui.text(447,647,13,"キルは倒した武器、デスは倒されたときに装備していた武器で集計。",Ink::Muted);
+    ui.text(447,647,13,"キルは倒した武器、デスは倒されたときに装備していた武器で集計。",Ink::DarkSub);
 }
