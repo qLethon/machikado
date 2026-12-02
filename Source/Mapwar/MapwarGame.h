@@ -116,6 +116,9 @@ class AMapwarController : public APlayerController {
     friend class FCheckSabotageFactory;
     friend class FReviewScanMarks;
     friend class FReviewCastMap;
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FMapwarHandmadeSpawnCover;
+#endif
     friend class FCheckFountainGarden;
     friend class FMeasureGardenWater;
     friend class FMapwarBatteryTest;
