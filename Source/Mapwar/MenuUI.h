@@ -3,8 +3,11 @@
 #include "District.h"
 #include "KeyBindings.h"
 #include "PlayableCharacters.h"
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <string>
 
 namespace menu {
 inline constexpr char gameTitle[] = "街角トリガー";
@@ -43,9 +46,28 @@ enum class Glyph { None,Play,Solo,Host,Join,Back,Exit,Check,Close,Settings,Equip
 enum class LobbyPanel { None, Rules, Character, Location, Members };
 enum class GraphicsOption { IndirectLight, Reflections, CloudShadow, AntiAliasing, Count };
 enum class GraphicsQuality { Auto, Low, High };
+enum class UpdateState { Idle, Checking, UpToDate, Available, Downloading, Verifying, Extracting, Restarting, Failed };
+
+struct UpdateView {
+    UpdateState state = UpdateState::Idle;
+    bool modalOpen = false;
+    bool canApply = false;
+    bool hasSha256 = false;
+    int progressPercent = 0;
+    int64_t downloadedBytes = 0;
+    int64_t totalBytes = 0;
+    std::string currentLabel;
+    std::string latestLabel;
+    std::string latestPublished;
+    std::string message;
+};
 
 constexpr Rect start{738,503,462,52};
 constexpr Rect soloEntry{80,234,360,290}, hostEntry{460,234,360,290}, joinEntry{840,234,360,290};
+constexpr Rect updateStart{478,34,352,54};
+constexpr Rect updateSettings{686,54,294,40};
+constexpr Rect updateClose{818,156,120,38};
+constexpr Rect updatePrimary{342,494,376,50}, updateSecondary{732,494,206,50};
 constexpr Rect settingsStart{1022,34,72,54}, quitStart{1110,34,90,54};
 constexpr Rect profileStart{934,34,72,54};
 constexpr Rect equipmentStart{846,34,72,54}, equipmentLobby{1058,89,142,44}, equipmentTeam{788,61,146,44};
@@ -389,13 +411,210 @@ struct Canvas {
         }
         action(applyRules,Glyph::Check,"決定","Enter",Style::Primary);
     }
-    void startMenu(const char* notice,const char* version,const char* player) const {
+    void updateTrigger(Rect r,const UpdateView& u,const char* key) const {
+        const bool compact=r.h<=44.f;
+        const bool hot=r.contains(mouseX,mouseY);
+        const bool busy=u.state==UpdateState::Downloading || u.state==UpdateState::Verifying ||
+                        u.state==UpdateState::Extracting;
+        const bool available=u.state==UpdateState::Available;
+        const bool failed=u.state==UpdateState::Failed;
+        const bool checking=u.state==UpdateState::Checking;
+        const bool restarting=u.state==UpdateState::Restarting;
+        const bool upToDate=u.state==UpdateState::UpToDate;
+        const Ink accent=failed ? Ink::Orange : Ink::Mint;
+        const SurfaceKind kind=available || restarting ? (hot ? SurfaceKind::PrimaryHot : SurfaceKind::Primary) :
+            busy ? SurfaceKind::CardActive :
+            failed ? (hot ? SurfaceKind::CardHot : SurfaceKind::Card) :
+            checking ? SurfaceKind::Recessed :
+            (hot ? SurfaceKind::QuietHot : SurfaceKind::Quiet);
+        panelBox(r,kind,accent,6.f);
+        if (available) {
+            const float pulse=0.5f+0.5f*std::sin(float(seconds*4.5));
+            box({r.x+10,r.y,r.w-20,3},pulse>.45f ? Ink::Paper : Ink::Mint);
+        } else if (failed) {
+            box({r.x+10,r.y,r.w-20,2},Ink::Orange);
+        }
+        const Glyph badgeGlyph=available || u.state==UpdateState::Downloading ? Glyph::Download :
+            u.state==UpdateState::Verifying ? Glyph::Shield :
+            u.state==UpdateState::Extracting ? Glyph::Retry :
+            restarting || upToDate ? Glyph::Check :
+            checking ? Glyph::Waiting :
+            failed ? Glyph::Warning : Glyph::Retry;
+        const Ink iconInk=available || restarting ? Ink::Background :
+            failed ? Ink::Orange :
+            upToDate || busy || hot ? Ink::Mint : Ink::Seafoam;
+        const Ink textInk=available || restarting ? Ink::Background :
+            failed ? Ink::Orange : hot ? Ink::Mint : Ink::Paper;
+        const float side=compact ? 19.f : 22.f;
+        symbol({r.x+12.f,r.y+(r.h-side)*.5f,side,side},badgeGlyph,iconInk);
+        char label[96];
+        if (available) {
+            if (!u.latestLabel.empty() && !compact)
+                std::snprintf(label,sizeof(label),"更新あり · %s",u.latestLabel.c_str());
+            else
+                std::snprintf(label,sizeof(label),"更新あり・アップデート");
+        } else if (u.state==UpdateState::Downloading) {
+            std::snprintf(label,sizeof(label),"ダウンロード中 %d%%",u.progressPercent);
+        } else if (u.state==UpdateState::Verifying) {
+            std::snprintf(label,sizeof(label),"SHA-256 検証中…");
+        } else if (u.state==UpdateState::Extracting) {
+            std::snprintf(label,sizeof(label),"展開中 %d%%",u.progressPercent);
+        } else if (restarting) {
+            std::snprintf(label,sizeof(label),"適用して再起動中…");
+        } else if (checking) {
+            std::snprintf(label,sizeof(label),"更新を確認中…");
+        } else if (upToDate) {
+            std::snprintf(label,sizeof(label),"最新バージョン");
+        } else if (failed) {
+            std::snprintf(label,sizeof(label),"更新を確認（再試行）");
+        } else {
+            std::snprintf(label,sizeof(label),"更新を確認");
+        }
+        const float fontSize=compact ? 14.f : 16.f;
+        text(r.x+12.f+side+10.f,r.y+(r.h-fontSize)*.5f-1.f,fontSize,label,textInk);
+        if (key && *key && !checking && !restarting) {
+            const float kh=compact ? 20.f : 24.f;
+            badge({r.x+r.w-24.f-10.f,r.y+(r.h-kh)*.5f,24.f,kh},key,available);
+        }
+        if (busy) {
+            const float p=u.state==UpdateState::Verifying ? .5f+.5f*std::sin(float(seconds*4.0)) : u.progressPercent/100.f;
+            meter({r.x+10.f,r.y+r.h-6.f,r.w-20.f,3.f},p,Ink::Mint,1);
+        } else if (checking) {
+            const float sweep=std::fmod(float(seconds*.65),1.f);
+            box({r.x+10.f,r.y+r.h-5.f,r.w-20.f,2.f},Ink::Grid);
+            const float seg=(r.w-20.f)*.32f;
+            box({r.x+10.f+sweep*(r.w-20.f-seg),r.y+r.h-5.f,seg,2.f},Ink::Mint);
+        }
+    }
+    void updateModal(const UpdateView& u) const {
+        const bool busy=u.state==UpdateState::Downloading || u.state==UpdateState::Verifying ||
+                        u.state==UpdateState::Extracting;
+        const bool available=u.state==UpdateState::Available;
+        const bool failed=u.state==UpdateState::Failed;
+        const bool checking=u.state==UpdateState::Checking;
+        const bool restarting=u.state==UpdateState::Restarting;
+        const bool upToDate=u.state==UpdateState::UpToDate;
+        const Ink accent=failed ? Ink::Orange : Ink::Mint;
+        panelBox({310,134,660,452},SurfaceKind::Modal,accent,10.f);
+        box({342,158,4,30},accent);
+        const Glyph headerIcon=available || u.state==UpdateState::Downloading ? Glyph::Download :
+            u.state==UpdateState::Verifying ? Glyph::Shield :
+            restarting || upToDate ? Glyph::Check :
+            checking ? Glyph::Waiting :
+            failed ? Glyph::Warning : Glyph::Retry;
+        symbol({356,158,30,30},headerIcon,accent);
+        text(398,158,28,"アップデート",Ink::Paper);
+        if (!restarting) action(updateClose,Glyph::Back,"戻る","Esc",Style::Quiet);
+        box({342,208,596,1},Ink::Grid);
+
+        // Current -> Latest version comparison cards
+        panelBox({342,224,274,80},SurfaceKind::Recessed,Ink::Grid,7.f);
+        text(360,236,12,"現在のバージョン",Ink::Muted);
+        text(360,260,18,u.currentLabel.empty() ? "開発版" : u.currentLabel.c_str(),Ink::Paper);
+
+        symbol({624,248,32,32},Glyph::ChevronRight,available || busy || restarting ? Ink::Mint : Ink::Muted);
+
+        panelBox({664,224,274,80},available ? SurfaceKind::CardActive : SurfaceKind::Recessed,available ? Ink::Mint : Ink::Grid,7.f);
+        text(682,236,12,"最新リリース (GitHub)",available ? Ink::Mint : Ink::Muted);
+        if (!u.latestLabel.empty()) {
+            text(682,258,18,u.latestLabel.c_str(),available ? Ink::Mint : Ink::Paper);
+            if (!u.latestPublished.empty()) text(682,282,12,u.latestPublished.c_str(),Ink::Muted);
+        } else {
+            text(682,260,16,checking ? "確認中…" : "未取得",Ink::Muted);
+        }
+
+        // Visual 3-stage pipeline + status area (understandable without text)
+        panelBox({342,320,596,152},SurfaceKind::Recessed,accent,8.f);
+        const auto stageBox=[&](int idx,Glyph g,const char* caption,bool active,bool complete) {
+            const Rect sr{362.f+idx*190.f,336.f,176.f,54.f};
+            const SurfaceKind sk=active ? SurfaceKind::CardActive : complete ? SurfaceKind::Card : SurfaceKind::Panel;
+            panelBox(sr,sk,active || complete ? Ink::Mint : Ink::Grid,6.f);
+            symbol({sr.x+12.f,sr.y+15.f,24.f,24.f},complete ? Glyph::Check : g,active || complete ? Ink::Mint : Ink::Muted);
+            text(sr.x+44.f,sr.y+18.f,14,caption,active ? Ink::Mint : complete ? Ink::Paper : Ink::Muted);
+        };
+        const bool dlDone=u.state==UpdateState::Verifying || u.state==UpdateState::Extracting || restarting;
+        const bool shaDone=u.state==UpdateState::Extracting || restarting;
+        stageBox(0,Glyph::Download,"ダウンロード",u.state==UpdateState::Downloading,dlDone);
+        stageBox(1,Glyph::Shield,"SHA-256 検証",u.state==UpdateState::Verifying,shaDone);
+        stageBox(2,Glyph::Retry,"適用・再起動",u.state==UpdateState::Extracting || restarting,restarting);
+
+        if (busy || restarting) {
+            float barVal=u.progressPercent/100.f;
+            if (u.state==UpdateState::Verifying) barVal=0.5f+0.5f*std::sin(float(seconds*4.5));
+            else if (restarting) barVal=1.f;
+            meter({362,406,556,10},barVal,Ink::Mint,1);
+            char detail[128];
+            if (u.state==UpdateState::Downloading && u.totalBytes>0) {
+                std::snprintf(detail,sizeof(detail),"ダウンロード中  %d%%  (%.0f / %.0f MB)",
+                    u.progressPercent,u.downloadedBytes/1048576.0,u.totalBytes/1048576.0);
+            } else if (u.state==UpdateState::Downloading) {
+                std::snprintf(detail,sizeof(detail),"ダウンロード中  %d%%",u.progressPercent);
+            } else if (u.state==UpdateState::Verifying) {
+                std::snprintf(detail,sizeof(detail),"SHA-256 ハッシュを検証しています…");
+            } else if (u.state==UpdateState::Extracting) {
+                std::snprintf(detail,sizeof(detail),"ファイルを展開しています  %d%%",u.progressPercent);
+            } else {
+                std::snprintf(detail,sizeof(detail),"更新を適用して再起動しています…");
+            }
+            text(362,428,16,detail,Ink::Paper);
+        } else if (checking) {
+            const float sweep=std::fmod(float(seconds*.65),1.f);
+            box({362,408,556,6},Ink::Grid);
+            box({362+sweep*380.f,408,176,6},Ink::Mint);
+            symbol({362,426,22,22},Glyph::Waiting,Ink::Mint);
+            text(394,427,16,"GitHub Releases の最新バージョンを確認しています…",Ink::Paper);
+        } else if (available) {
+            char detail[160];
+            if (u.totalBytes>0) {
+                std::snprintf(detail,sizeof(detail),"新しい版があります (%.0f MB)・%s",
+                    u.totalBytes/1048576.0,u.hasSha256 ? "SHA-256 検証対応" : "検証後に自動再起動");
+            } else {
+                std::snprintf(detail,sizeof(detail),"新しい版があります。更新後に自動で再起動します");
+            }
+            symbol({362,418,24,24},Glyph::Download,Ink::Mint);
+            text(396,418,16,detail,Ink::Mint);
+            if (!u.message.empty()) text(396,444,13,u.message.c_str(),Ink::Muted);
+        } else if (upToDate) {
+            symbol({362,420,24,24},Glyph::Check,Ink::Mint);
+            text(396,421,17,"現在のバージョンは最新です",Ink::Paper);
+        } else if (failed) {
+            symbol({362,418,24,24},Glyph::Warning,Ink::Orange);
+            text(396,418,16,u.message.empty() ? "更新を確認できませんでした" : u.message.c_str(),Ink::Orange);
+            text(396,444,13,"通信環境を確認して再試行してください",Ink::Muted);
+        } else {
+            symbol({362,420,24,24},Glyph::Retry,Ink::Muted);
+            text(396,421,16,"最新リリースの確認を開始できます",Ink::Muted);
+        }
+
+        // Bottom actions
+        if (available) {
+            action(updatePrimary,Glyph::Download,"更新して再起動",u.canApply ? "Enter" : "",u.canApply ? Style::Primary : Style::Disabled);
+            action(updateSecondary,Glyph::Retry,"再確認","R",Style::Quiet);
+        } else if (busy) {
+            action(updatePrimary,Glyph::Waiting,"更新を準備中…","",Style::Disabled);
+            action(updateSecondary,Glyph::Close,"中止","Esc",Style::Quiet);
+        } else if (restarting) {
+            action(updatePrimary,Glyph::Check,"再起動しています…","",Style::Primary);
+            action(updateSecondary,Glyph::Waiting,"待機中","",Style::Disabled);
+        } else if (checking) {
+            action(updatePrimary,Glyph::Waiting,"確認中…","",Style::Disabled);
+            action(updateSecondary,Glyph::Back,"閉じる","Esc",Style::Quiet);
+        } else if (failed) {
+            action(updatePrimary,Glyph::Retry,"再試行","Enter",Style::Primary);
+            action(updateSecondary,Glyph::Back,"閉じる","Esc",Style::Quiet);
+        } else {
+            action(updatePrimary,Glyph::Retry,"更新を確認","Enter",Style::Normal);
+            action(updateSecondary,Glyph::Back,"閉じる","Esc",Style::Quiet);
+        }
+    }
+    void startMenu(const char* notice,const char* version,const char* player,const UpdateView* update=nullptr) const {
         drawHero(.76f);
         panelBox({0,0,1280,104},SurfaceKind::HudGlass,Ink::Mint,0.f);
         box({80,40,4,30},Ink::Mint);
         text(96,38,30,gameTitle,Ink::Paper);
         panelBox({292,44,174,26},SurfaceKind::Recessed,Ink::Mint,5.f);
         centered({292,44,174,26},version,13,Ink::Muted);
+        if (update) updateTrigger(updateStart,*update,"U");
         action(settingsStart,Glyph::Settings,"設定","O",Style::Quiet);
         action(profileStart,Glyph::Person,"プレイヤー","P",Style::Quiet);
         action(equipmentStart,Glyph::Equipment,"装備","E",Style::Quiet);
@@ -678,12 +897,14 @@ struct Canvas {
         settingsChoice(fpsToggle,display.showFps,display.showFps ? "オン" : "オフ","V");
     }
     void graphics(const MouseSettings& prefs,const DisplaySettings& display) const;
-    void settings(const MouseSettings& prefs,const DisplaySettings& display,const char* version,const FMapwarBindings* controls=nullptr) const {
+    void settings(const MouseSettings& prefs,const DisplaySettings& display,const char* version,
+                  const FMapwarBindings* controls=nullptr,const UpdateView* update=nullptr) const {
         panelBox({254,22,772,684},SurfaceKind::Modal,Ink::Mint,10.f);
         symbol({300,54,32,32},Glyph::Settings,Ink::Mint);
         text(344,53,30,"設定",Ink::Paper);
         panelBox({506,61,168,26},SurfaceKind::Recessed,Ink::Mint,5.f);
         centered({506,61,168,26},version,13,Ink::Muted);
+        if (update) updateTrigger(updateSettings,*update,"U");
         box({300,104,680,1},Ink::Grid);
         text(300,140,20,"スコープ操作",Ink::Paper);
         settingsChoice(rifleToggle,!prefs.holdRifleScope,"クリックで切替","1");
@@ -715,7 +936,7 @@ struct Canvas {
         action(openGraphics,Glyph::Monitor,"グラフィック","G");
         action(closeSettings,Glyph::Back,"戻る","Esc",Style::Primary);
         if(prefs.saveFailed || display.saveFailed) {
-            symbol({762,64,21,21},Glyph::Warning,Ink::Orange);text(790,64,15,"保存できませんでした",Ink::Orange);
+            symbol({506,30,19,19},Glyph::Warning,Ink::Orange);text(532,30,14,"保存できませんでした",Ink::Orange);
         }
     }
     void bindings(const FMapwarBindings& keys) const {

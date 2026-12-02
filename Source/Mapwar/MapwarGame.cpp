@@ -403,9 +403,12 @@ void AMapwarController::BeginPlay() {
         FName(TEXT("Regular")),FPaths::EngineContentDir()/TEXT("Slate/Fonts/DroidSansFallback.ttf"),
         EFontHinting::Default,EFontLoadingPolicy::LazyLoad);
     Game.screen=district::Screen::Start;
+    Updater.Initialize();
+    Updater.MaybeAutoCheck();
     SwitchInput();
 }
 void AMapwarController::EndPlay(const EEndPlayReason::Type Reason) {
+    Updater.Shutdown();
     FlushFrameTelemetry(FPlatformTime::Seconds(),true);
     StopNoxVoice();
     EndProfileEdit();
@@ -1841,6 +1844,61 @@ void AMapwarController::ObserveFrameStart(double Now) {
     t.PreviousActive=false;
     t.LastHudMs=0;
 }
+bool AMapwarController::UpdateMenuInput(float X,float Y,bool Click) {
+    if (!LoadError.IsEmpty()) return false;
+    const auto hit=[&](menu::Rect r){ return Click && r.contains(X,Y); };
+    const auto pressed=[&](FKey key){ return WasInputKeyJustPressed(key); };
+    if (Updater.IsModalOpen()) {
+        const auto st=Updater.GetState();
+        const bool busy=st==menu::UpdateState::Downloading || st==menu::UpdateState::Verifying || st==menu::UpdateState::Extracting;
+        if (st==menu::UpdateState::Restarting) return true;
+        if (pressed(EKeys::Escape) || hit(menu::updateClose)) {
+            if (busy) Updater.CancelUpdate();
+            else Updater.CloseModal();
+            return true;
+        }
+        if (busy) {
+            if (hit(menu::updateSecondary)) Updater.CancelUpdate();
+            return true;
+        }
+        if (st==menu::UpdateState::Available) {
+            if (pressed(EKeys::Enter) || hit(menu::updatePrimary)) {
+                if (Updater.CanApply()) Updater.StartUpdate();
+            } else if (pressed(EKeys::R) || hit(menu::updateSecondary)) {
+                Updater.CheckForUpdates(true);
+            }
+            return true;
+        }
+        if (st==menu::UpdateState::Failed) {
+            if (pressed(EKeys::Enter) || hit(menu::updatePrimary)) {
+                if (Updater.CanApply()) Updater.StartUpdate();
+                else Updater.CheckForUpdates(true);
+            } else if (hit(menu::updateSecondary)) {
+                Updater.CloseModal();
+            }
+            return true;
+        }
+        if (st==menu::UpdateState::Checking) {
+            if (hit(menu::updateSecondary)) Updater.CloseModal();
+            return true;
+        }
+        if (pressed(EKeys::Enter) || hit(menu::updatePrimary)) {
+            Updater.CheckForUpdates(true);
+        } else if (hit(menu::updateSecondary)) {
+            Updater.CloseModal();
+        }
+        return true;
+    }
+    const bool atSettingsMain=MouseSettings.opened && !Bindings.Open && !MouseSettings.graphicsOpen;
+    const bool atTitleMain=Game.screen==district::Screen::Start && !ProfileOpen && !EquipmentOpen && !MouseSettings.opened;
+    if (!atTitleMain && !atSettingsMain) return false;
+    const menu::Rect trigger=atSettingsMain ? menu::updateSettings : menu::updateStart;
+    if (pressed(EKeys::U) || hit(trigger)) {
+        Updater.OpenModal();
+        return true;
+    }
+    return false;
+}
 void AMapwarController::PlayerTick(float Dt) {
     const double tickStarted=FPlatformTime::Seconds();
     Super::PlayerTick(Dt);
@@ -1894,11 +1952,19 @@ void AMapwarController::PlayerTick(float Dt) {
     MenuPointer = FVector2D(MX, MY);
     const double now=FPlatformTime::Seconds();
     if (now>=NextProfileFlush) {Profiles.Flush(); NextProfileFlush=now+2.;}
+    bool RequestUpdateQuit=false;
+    Updater.Tick(Dt,RequestUpdateQuit);
+    if (RequestUpdateQuit) {
+        Profiles.Flush();
+        UKismetSystemLibrary::QuitGame(this,this,EQuitPreference::Quit,false);
+        return;
+    }
     if (Builder) {
         Builder->Tick(*this,Dt,MX,MY,Click);
         if (Builder->IsClosed()) { Builder.Reset(); SwitchInput(); }
         return;
     }
+    if (UpdateMenuInput(MX,MY,Click)) return;
     if (Before==Screen::Start && !EquipmentOpen && !MouseSettings.opened && LoadError.IsEmpty() && ProfileInput(MX,MY,Click)) return;
     const bool AtStart = Before == Screen::Start;
     if ((AtStart || Before==Screen::Map) && LoadError.IsEmpty()) {
@@ -2244,6 +2310,12 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         UI.action(G.screen==Screen::Start ? menu::quitStart : menu::quitHome,menu::Glyph::Exit,"終了","Q",menu::Style::Primary);
         return;
     }
+    if (PC->Updater.IsModalOpen()) {
+        UI.drawBackdrop();
+        const auto UpdateView=PC->Updater.BuildView();
+        UI.updateModal(UpdateView);
+        return;
+    }
     if (PC->EquipmentOpen && (G.screen==Screen::Start || G.screen==Screen::Map)) {
         UI.drawBackdrop();
         DrawEquipment(*PC,UI);
@@ -2253,7 +2325,10 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         UI.drawBackdrop();
         if (PC->Bindings.Open) UI.bindings(PC->Bindings);
         else if (PC->MouseSettings.graphicsOpen) UI.graphics(PC->MouseSettings,PC->DisplaySettings);
-        else UI.settings(PC->MouseSettings,PC->DisplaySettings,GameVersionLabel(),&PC->Bindings);
+        else {
+            const auto UpdateView=PC->Updater.BuildView();
+            UI.settings(PC->MouseSettings,PC->DisplaySettings,GameVersionLabel(),&PC->Bindings,&UpdateView);
+        }
         return;
     }
     if (G.screen == Screen::Start) {
@@ -2263,7 +2338,8 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
             DrawProfile(*PC,UI);
         } else {
             const auto player=FString::Printf(TEXT("Lv. %d    %s"),district::playerLevel(PC->Profiles.Experience),*PC->Profiles.Current.Name);
-            UI.startMenu(TCHAR_TO_UTF8(*PC->Room.Notice),GameVersionLabel(),TCHAR_TO_UTF8(*player));
+            const auto UpdateView=PC->Updater.BuildView();
+            UI.startMenu(TCHAR_TO_UTF8(*PC->Room.Notice),GameVersionLabel(),TCHAR_TO_UTF8(*player),&UpdateView);
         }
         return;
     }

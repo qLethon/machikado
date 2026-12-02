@@ -11,6 +11,7 @@
 #include "WeaponFeedback.h"
 #include "NoxVoice.h"
 #include "MapwarRoom.h"
+#include "GameUpdater.h"
 #include "PinMap.h"
 #include "PinCoverageSurvey.h"
 #include "PlayerProfiles.h"
@@ -54,6 +55,7 @@ class AMapwarController : public APlayerController {
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     district::Round Game;
     FMapwarRoom Room;
+    FGameUpdater Updater;
     UPROPERTY() TObjectPtr<UFont> RoomFont;
     UPROPERTY() TObjectPtr<UTexture2D> Selector;
     UPROPERTY() TObjectPtr<UTexture2D> DistrictChart;
@@ -130,6 +132,8 @@ class AMapwarController : public APlayerController {
     friend class FMapwarNoxVoiceRoomTest;
     friend class menufeedback::Tracker;
     friend class FWalkMapwarJumpPad;
+    friend class FReviewGameUpdaterUI;
+    bool UpdateMenuInput(float X,float Y,bool Click);
     menu::LobbyPanel LobbyPanel=menu::LobbyPanel::None;
     district::Mode PendingMode=district::Mode::FreeForAll;
     district::Mode PreferredMapMode=district::Mode::FreeForAll;

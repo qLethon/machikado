@@ -77,4 +77,5 @@ GTX 1050 Tiで間接照明をオフにすると、Lumen反射を選んでも画�
 
 - 名前、戦績、経験値、キャラクター、キー設定などは `%LOCALAPPDATA%\Mapwar\Profiles` に保存されます。別のPCへ引き継ぐときは、ゲームを閉じてこのフォルダーをコピーします。
 - 自分で保存したマップは `%LOCALAPPDATA%\Mapwar\Districts\Library` にあります。
-- `Play-UE.cmd` は起動時に最新版を確認し、コミットと SHA-256 が一致したゲームを `%LOCALAPPDATA%\MachikadoLauncher\Windows` にインストールします。通信できないときは手元の版で遊べます。更新だけ行うには `Play-UE.cmd -UpdateOnly`、展開した版を直接遊ぶには `Mapwar.exe` を使います。ランチャーの付いていない旧版は、一度新しいZIPを取得してください。[Windows 版の配布ページ](https://github.com/qLethon/machikado/releases/latest)
+- ゲーム起動時にタイトル画面と「設定」画面から GitHub Releases の最新版を自動確認し、新しい版があるときは右上の更新ボタン（`U`）で通知します。更新画面から「更新して再起動」を選ぶと、ダウンロード・SHA-256 検証・展開を進捗表示付きで行い、完了後に自動で再起動して `%LOCALAPPDATA%\MachikadoLauncher\Windows` へ適用します。
+- `Play-UE.cmd` も起動時に最新版を確認し、コミットと SHA-256 が一致したゲームを `%LOCALAPPDATA%\MachikadoLauncher\Windows` にインストールします。通信できないときは手元の版で遊べます。更新だけ行うには `Play-UE.cmd -UpdateOnly`、展開した版を直接遊ぶには `Mapwar.exe` を使います。ランチャーの付いていない旧版は、一度新しいZIPを取得してください。[Windows 版の配布ページ](https://github.com/qLethon/machikado/releases/latest)
