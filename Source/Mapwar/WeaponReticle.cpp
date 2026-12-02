@@ -6,9 +6,11 @@
 #include "TextureResource.h"
 
 namespace {
-const FLinearColor Shadow(.008f,.008f,.012f,.70f);
-const FLinearColor Etching(.82f,.82f,.84f,.32f);
-const FLinearColor Paper(.94f,.94f,.96f,.93f);
+// Theme 02: Pop Street Lime Reticle (#C8FF00) + Deep Ink Outline (#14121F) + Hot Pink Center Dot (#FF2E93)
+const FLinearColor Shadow(FColor(20,18,31,210));
+const FLinearColor Etching(FColor(200,255,0,225));
+const FLinearColor Paper(FColor(200,255,0,255));
+const FLinearColor PopDot(FColor(255,46,147,255));
 
 FVector2D direction(float degrees) {
     float s,c;
@@ -52,14 +54,14 @@ struct Sight {
         }
     }
     void engraved(FVector2D origin,float radius,float width,float start,float sweep) {
-        arc(origin,radius,width+1.5f,start,sweep,FLinearColor(.01f,.01f,.015f,.34f));
+        arc(origin,radius,width+2.4f,start,sweep,FLinearColor(FColor(20,18,31,200)));
         arc(origin,radius,width,start,sweep,Etching);
     }
     void dot() {
         for (int a=0;a<360;a+=30) {
             const auto p=direction(a),q=direction(a+30);
-            fill({},p*2.9f,q*2.9f,Shadow);
-            fill({},p*1.65f,q*1.65f,Paper);
+            fill({},p*3.4f,q*3.4f,Shadow);
+            fill({},p*2.1f,q*2.1f,PopDot);
         }
     }
     void pointer(float angle,float tip,float length,float halfWidth,FLinearColor color) {
@@ -100,8 +102,8 @@ void AMapwarHUD::DrawKillHeadshotMark(float x,float y) {
     if (scale<=0) return;
     const FVector2D center(Canvas->ClipX*.5f+(x-640.f)*scale,Canvas->ClipY*.5f+(y-360.f)*scale);
     Sight mark{center,scale,{}};
-    mark.arc({},7.f,3.f,0,360,FLinearColor(FColor(255,126,177)));
-    mark.arc({},3.8f,1.9f,0,360,Paper);
+    mark.arc({},7.f,3.f,0,360,FLinearColor(FColor(20,18,31,255)));
+    mark.arc({},4.0f,2.0f,0,360,FLinearColor(FColor(200,255,0,255)));
     mark.dot();
     FCanvasTriangleItem item(mark.triangles,Canvas->DefaultTexture->GetResource());
     item.BlendMode=SE_BLEND_Translucent;

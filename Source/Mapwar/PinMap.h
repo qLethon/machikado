@@ -123,12 +123,11 @@ template<class Raster>
 void draw(const Picker& p, const menu::Canvas& ui, Raster raster) {
     const auto& box = ui.box;
     using C = Ink;
-    box({0,0,1280,720}, C::Background);
-    ui.drawBackdrop();
-    ui.panelBox({14,16,312,688},menu::SurfaceKind::Panel,C::Mint,10.f);
-    box(view, C::Grid);
+    box({0,0,1280,720}, C::Cream);
+    box({326,0,4,720}, C::Background);
+    box(view, C::Rule);
     for (const auto& tile : p.tiles) raster(tile);
-    ui.frameAccent({view.x-1,view.y-1,view.w+2,view.h+2},C::Grid,false);
+    ui.frameAccent({view.x-2,view.y-2,view.w+4,view.h+4},C::Background,false);
     if (p.pinned) {
         const auto pos = p.marker();
         float x = pos.first, y = pos.second;
@@ -138,15 +137,16 @@ void draw(const Picker& p, const menu::Canvas& ui, Raster raster) {
             if (r > l && b > t) box({l,t,r-l,b-t},col);
         };
         float s = p.halfWidth();
-        clipped(x-s,y-s,2*s,2,C::Orange); clipped(x-s,y+s,2*s,2,C::Orange);
-        clipped(x-s,y-s,2,2*s,C::Orange); clipped(x+s,y-s,2,2*s,C::Orange);
-        const Rect head{x-15,y-33,30,33};
-        if (head.x>=view.x && head.y>=view.y && x+15<=view.x+view.w && y<=view.y+view.h && ui.glyph) {
-            ui.symbol({head.x-1,head.y-1,head.w+2,head.h+2},menu::Glyph::Pin,C::Background);
-            ui.symbol(head,menu::Glyph::Pin,C::Orange);
+        // Theme 02: Vivid Hot Pink 500m Zone Frame (#FF2E93)
+        clipped(x-s,y-s,2*s,3,C::Pink); clipped(x-s,y+s-1,2*s,3,C::Pink);
+        clipped(x-s,y-s,3,2*s,C::Pink); clipped(x+s-1,y-s,3,2*s,C::Pink);
+        const Rect head{x-16,y-34,32,34};
+        if (head.x>=view.x && head.y>=view.y && x+16<=view.x+view.w && y<=view.y+view.h && ui.glyph) {
+            ui.symbol({head.x-2,head.y-2,head.w+4,head.h+4},menu::Glyph::Pin,C::Background);
+            ui.symbol(head,menu::Glyph::Pin,C::Pink);
         } else {
             clipped(x-2,y-17,4,17,C::Background); clipped(x-7,y-26,14,12,C::Background);
-            clipped(x-5,y-24,10,8,C::Orange);
+            clipped(x-5,y-24,10,8,C::Pink);
         }
     }
     drawPickerControls(p,ui);

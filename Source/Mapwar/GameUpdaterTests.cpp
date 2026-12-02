@@ -129,7 +129,7 @@ bool FGameUpdaterUnitTest::RunTest(const FString&) {
 
     view.state = UpdateState::Available;
     marks.clear();
-    ui.startMenu("", view.currentLabel.c_str(), "Player", &view);
+    ui.startMenu("", view.currentLabel.c_str(), "Player", 1, 0.f, 0, 0, &view);
     TestTrue(TEXT("Title update trigger displays Download glyph inside its clickable rect when update is available"),
         hasGlyph(menu::updateStart, Glyph::Download));
 
@@ -142,19 +142,19 @@ bool FGameUpdaterUnitTest::RunTest(const FString&) {
 
     view.state = UpdateState::UpToDate;
     marks.clear();
-    ui.startMenu("", view.currentLabel.c_str(), "Player", &view);
+    ui.startMenu("", view.currentLabel.c_str(), "Player", 1, 0.f, 0, 0, &view);
     TestTrue(TEXT("Up-to-date title trigger displays Check glyph inside its rect"),
         hasGlyph(menu::updateStart, Glyph::Check));
 
     view.state = UpdateState::Checking;
     marks.clear();
-    ui.startMenu("", view.currentLabel.c_str(), "Player", &view);
+    ui.startMenu("", view.currentLabel.c_str(), "Player", 1, 0.f, 0, 0, &view);
     TestTrue(TEXT("Checking title trigger displays Waiting glyph inside its rect"),
         hasGlyph(menu::updateStart, Glyph::Waiting));
 
     view.state = UpdateState::Verifying;
     marks.clear();
-    ui.startMenu("", view.currentLabel.c_str(), "Player", &view);
+    ui.startMenu("", view.currentLabel.c_str(), "Player", 1, 0.f, 0, 0, &view);
     TestTrue(TEXT("Verifying title trigger displays Shield glyph inside its rect"),
         hasGlyph(menu::updateStart, Glyph::Shield));
 
@@ -165,7 +165,7 @@ bool FGameUpdaterUnitTest::RunTest(const FString&) {
 
     view.state = UpdateState::Failed;
     marks.clear();
-    ui.startMenu("", view.currentLabel.c_str(), "Player", &view);
+    ui.startMenu("", view.currentLabel.c_str(), "Player", 1, 0.f, 0, 0, &view);
     TestTrue(TEXT("Failed title trigger displays Warning glyph inside its rect"),
         hasGlyph(menu::updateStart, Glyph::Warning));
 
