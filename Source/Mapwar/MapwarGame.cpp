@@ -793,6 +793,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
                 break;
             case MapKind::RecordRoom:
                 lamp(7.5f*side,-34.5f,4.1f,warm,270000,11.f,false);
+                lamp(4.8f*side,0,1.5f,cool,22000,7.5f,false);
                 break;
             case MapKind::BlockStation:
                 lamp(13*side,-18.6f,4.6f,warm,280000,12.f,false);

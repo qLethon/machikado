@@ -28,9 +28,9 @@ class Arena(Stage):
         self.material("red", flat_sheet((158, 74, 59)), 10)
         self.material("blue", flat_sheet((47, 110, 147)), 10)
         self.cover = []
+        self.chart_walls = []
         self.spawns = []
         self.scanner = None
-        self.ring_radii = None
 
     def block(self, bounds, height, key="trim"):
         x0, y0, x1, y1 = bounds
@@ -63,8 +63,12 @@ class Arena(Stage):
                 self.block(bounds, height, key)
             start = door_end
 
-    def edge(self, points, height=2.2):
-        for a, b in zip(points, points[1:] + points[:1]):
+    def edge(self, points, height=2.2, *, open_edges=()):
+        for i, (a, b) in enumerate(zip(points, points[1:] + points[:1])):
+            if i in open_edges:
+                continue
+            if open_edges:
+                self.chart_walls.append((a, b))
             self.quad("trim", [(*a, -.2), (*b, -.2), (*b, height), (*a, height)])
             self.quad("trim", [(*b, -.2), (*a, -.2), (*a, height), (*b, height)])
 
@@ -131,13 +135,6 @@ class Arena(Stage):
         # The grid has one height per cell. Keep it on the base level so an
         # upper walkway cannot hide the battery route beneath it.
         cells, elev = super().navigation(include_walks=False)
-        if self.ring_radii is not None:
-            # The mesh uses adjoining sectors. Sample clearance against the
-            # two real boundaries so the sector seams don't cut bot routes.
-            inner, outer = self.ring_radii
-            row, col = np.indices(cells.shape)
-            distance = np.hypot(2 * col + 1 - self.grid, self.grid - 1 - 2 * row)
-            cells[(inner + .6 <= distance) & (distance <= outer * math.cos(math.pi / 32) - .6)] = 2
         for (x0, y0, x1, y1), height, _ in self.cover:
             for row, col in zip(*cells.nonzero()):
                 x, y = 2 * col + 1 - self.grid, self.grid - 1 - 2 * row
@@ -155,15 +152,6 @@ class Arena(Stage):
         def pixel(x, y):
             return ((x + self.grid) * size / (2 * self.grid), (self.grid - y) * size / (2 * self.grid))
 
-        if self.ring_radii is not None:
-            inner, outer = self.ring_radii
-            floor = self.materials["floor"][0].getpixel((0, 0))
-            for radius, color in ((outer, floor), (inner, "#2b3138")):
-                draw.polygon([pixel(x, y) for x, y in circle_poly(0, 0, radius, 32)],
-                             fill=color, outline="#f4efe2", width=4)
-            for polygon, _, _, _ in self.walks:
-                draw.polygon([pixel(x, y) for x, y in polygon], fill="#e8e2d2", outline="#f4efe2", width=3)
-
         if any(z < 0 for _, z in self.surface["parts"]):
             for polygon, z in self.surface["parts"]:
                 if z < 0:
@@ -171,6 +159,8 @@ class Arena(Stage):
             for polygon, _, _, _ in self.walks:
                 draw.line([pixel(x, y) for x, y in polygon + polygon[:1]], fill="#f4efe2", width=3)
 
+        for a, b in self.chart_walls:
+            draw.line((pixel(*a), pixel(*b)), fill="#1b232b", width=6)
         for (x0, y0, x1, y1), _, key in self.cover:
             color = self.materials[key][0].getpixel((0, 0))
             draw.rectangle((pixel(x0, y1), pixel(x1, y0)), fill=color, outline="#1b232b", width=3)
@@ -283,23 +273,43 @@ def printing():
 
 def records():
     arena = Arena("RecordRoom", "レコード修理室", (95, 104, 112), (43, 49, 64), (91, 195, 173))
-    arena.ring_radii = (19, 46)
-    inner_radius, outer_radius = arena.ring_radii
-    outer = circle_poly(0, 0, outer_radius, 32)
-    inner = circle_poly(0, 0, inner_radius, 32)
-    ring = [[outer[i], outer[(i+1)%32], inner[(i+1)%32], inner[i]] for i in range(32)]
-    arena.build_surface_poly("floor", ring, 0)
+    outer = circle_poly(0, 0, 46, 32)
+    arena.build_surface_poly("floor", [outer], 0)
     arena.edge(outer, 5)
-    arena.edge(inner, 5)
-    # The spindle and stepped platter silhouette identify the hole from either side.
-    for bottom, top, radius, key in ((-.5,.9,17.8,"rubber"),(.9,1.25,15.9,"steel"),
-                                     (1.25,1.65,13.8,"rubber"),(1.65,2.1,7.8,"accent"),
-                                     (2.1,8.5,1.8,"steel"),(8.5,9.1,2.3,"accent")):
-        arena.prism(key, 0, 0, bottom, top, radius, sides=64)
-    for i in range(16):
-        angle = 2*math.pi*i/16
-        x,y = 16*math.cos(angle), 16*math.sin(angle)
-        arena.prism("steel", x,y,.8,1.2,.26,sides=8)
+
+    # Four large gates connect the exterior ring and the repair floor.
+    inner = circle_poly(0, 0, 19, 32)
+    gates = {i for i in range(len(inner)) if i % 8 in (0, 1, 6, 7)}
+    arena.edge(inner, 1.8, open_edges=gates)
+
+    # A platform with flat landings at the cardinal points. The entire floor
+    # under it is walkable, with columns set back from both crossing lanes.
+    platter = [(min(10.5, max(-10.5, x)), min(10.5, max(-10.5, y)))
+               for x, y in circle_poly(0, 0, 11, 32)]
+    vinyl = Image.new("RGB", (1024, 1024), (52, 60, 69))
+    grooves = ImageDraw.Draw(vinyl)
+    for radius in range(150, 514, 10):
+        grooves.ellipse((512-radius, 512-radius, 512+radius, 512+radius), outline=(75, 91, 96), width=3)
+    grooves.ellipse((377,377,647,647), fill=(92, 151, 143), outline=(164, 205, 193), width=4)
+    arena.material("vinyl", vinyl, 22)
+    arena.slab("steel", platter, 1.8, 2.4)
+    arena.walk_poly("vinyl", platter, 2.4, uv=lambda x, y: ((x+11)/22, (11-y)/22))
+    for side in (-1, 1):
+        arena.stairs((19.3*side, 0), (-1.1*side, 0), 4.4, 8, key="steel")
+        for y in (-6.1, 6.1):
+            x = 5.5*side
+            arena.block((x-.43, y-.43, x+.43, y+.43), 1.8, "steel")
+        x = 4.8*side
+        arena.box("accent", (x-1.45,-5.4,2.4), (x+1.45,-4.6,3.48))
+    for bottom, top, radius, key in ((2.4,2.72,1.9,"steel"), (2.72,3.3,1.4,"rubber"),
+                                     (3.3,6.9,.7,"steel"), (6.9,7.15,1.08,"accent")):
+        arena.prism(key, 0, 0, bottom, top, radius, sides=32)
+
+    # Follow the tonearm gantry from the platter up to the listening gallery.
+    arena.deck((-2.2, 10.5, 2.2, 22), 2.4, "steel")
+    arena.stairs((0, 22), (0, 1), 4.4, 6, base=2.4, key="steel")
+    for x in (-2.1, 2.1):
+        arena.railing((x,10.75),(x,21.8),2.4)
     arena.seats("red", -37, 1, 0)
     arena.seats("blue", 37, 1, math.pi)
     for side, key in ((-1, "red"), (1, "blue")):
@@ -322,8 +332,9 @@ def records():
     arena.deck((-7, 28, 7, 39), 4.2)
     arena.partition("x", 28.2, -7, 7, 3.6, ((-2.2, 2.2),), "steel")
     arena.partition("x", 38.8, -7, 7, 3.6, ((-2.2, 2.2),), "steel")
-    for y in (28.3, 38.6):
-        arena.railing((-6.8, y), (6.8, y), 4.2)
+    arena.railing((-6.8, 28.3), (-2.35, 28.3), 4.2)
+    arena.railing((2.35, 28.3), (6.8, 28.3), 4.2)
+    arena.railing((-6.8, 38.6), (6.8, 38.6), 4.2)
     for x in (-5.8, 5.8):
         for y in (28.8, 38.1):
             arena.box("steel", (x-.24,y-.24,4.2), (x+.24,y+.24,7.7))
