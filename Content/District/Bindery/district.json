@@ -292,28 +292,36 @@
     ],
     "grid_cells": 60,
     "materials": {
-      "trim": {
+      "steel": {
         "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 3.2
+      },
+      "paper": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 2.4
+      },
+      "trim": {
+        "sheet": "Facades/Kannai_2.jpg",
         "tile_m": 12.0
       },
       "accent": {
-        "sheet": "Facades/Kannai_1.jpg",
+        "sheet": "Facades/Kannai_3.jpg",
         "tile_m": 12.0
       },
       "red": {
-        "sheet": "Facades/Kannai_2.jpg",
+        "sheet": "Facades/Kannai_4.jpg",
         "tile_m": 10.0
       },
       "blue": {
-        "sheet": "Facades/Kannai_3.jpg",
+        "sheet": "Facades/Kannai_5.jpg",
         "tile_m": 10.0
       },
       "floor@walk": {
-        "sheet": "Facades/Kannai_4.jpg",
-        "tile_m": 16.0
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 12.0
       },
       "accent@walk": {
-        "sheet": "Facades/Kannai_5.jpg",
+        "sheet": "Facades/Kannai_7.jpg",
         "tile_m": 12.0
       }
     }
