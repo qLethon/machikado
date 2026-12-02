@@ -334,6 +334,8 @@ def station():
 
 def bindery():
     arena = Arena("Bindery", "製本棚の回廊", (183, 149, 114), (83, 55, 47), (180, 113, 62))
+    arena.material("spines", stripe_sheet(((151, 72, 63), (190, 150, 88), (74, 109, 129),
+                                            (212, 185, 139), (88, 128, 99)), size=256), 1.6)
     outline = [(-46,-23),(-35,-32),(35,-32),(46,-23),(46,23),(35,32),(-35,32),(-46,23)]
     arena.build_surface_poly("floor", [outline], 0)
     arena.edge(outline, 5)
@@ -353,19 +355,21 @@ def bindery():
         arena.rack((x-3.4,y-1.6,x+3.4,y+1.6), key, height=3.75)
         x, y = 8*side, 5*side
         arena.block((x-1.4,y-3.1,x+1.4,y+3.1), 1.04, "accent")
-        x,y = 9*side, -23
+        x, y = 9*side, 23*side
         arena.rack((x-2.2,y-1.45,x+2.2,y+1.45), "paper", height=3.15)
-    # The loading balcony and lower return aisle serve different positions.
-    arena.deck((-8, 19, 8, 25), 1.2)
-    arena.railing((-7.8, 24.7), (7.8, 24.7), 1.2)
-    for x in (-3.65, 3.65):
-        arena.block((x-.43,-13.7,x+.43,-12.8), 4.7, "steel")
-        arena.block((x-.43,-19,x+.43,-18.1), 4.7, "steel")
-    arena.box("paper", (-4.4,-19.5,4.6), (4.4,-12.2,5.25))
-    for step in range(4):
-        x = 16-2*step
-        arena.deck((x-2, 20, x, 24), (step+1)*.3)
-        arena.deck((-x, 20, 2-x, 24), (step+1)*.3)
+
+        # Opposed solid backs break the direct sightline across the short S-aisle.
+        # Both ends also connect to the wider return aisles along the long walls.
+        x, y = 4.6*side, 3.8*side
+        arena.rack((x-1.15, y-6.4, x+1.15, y+6.4), "spines", height=3.25)
+        arena.block((x-.19, y-6.4, x+.19, y+6.4), 3.25, "trim")
+    # Both bypasses go through covered book-loading bays at ground level.
+    for end in (-1, 1):
+        y0, y1 = sorted((12.2*end, 19.5*end))
+        for x in (-3.65, 3.65):
+            arena.block((x-.43, y0+.36, x+.43, y0+1.26), 4.7, "steel")
+            arena.block((x-.43, y1-1.26, x+.43, y1-.36), 4.7, "steel")
+        arena.box("paper", (-4.4,y0,4.6), (4.4,y1,5.25))
     return arena
 
 
