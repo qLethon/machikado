@@ -1733,7 +1733,7 @@ struct Round : Runner {
                 return;
             }
         }
-        if (mapKind==MapKind::RadioBench) {
+        if (mapKind==MapKind::RadioBench || mapKind==MapKind::BlockStation) {
             // Let the pad complete its arc without steering into the deck edge.
             if (bot.airborne) bot.move(*this,dt,0,0,false);
             else {
@@ -1742,7 +1742,7 @@ struct Round : Runner {
                 });
                 if (pad!=jumpPads.end()) {
                     const Point entry{pad->center.x+side*(pad->radius+1.5f),pad->center.y,0};
-                    if (std::hypot(entry.x-bot.player.x,entry.y-bot.player.y)>1.4f &&
+                    if (std::hypot(entry.x-bot.player.x,entry.y-bot.player.y)>2.f &&
                         std::hypot(pad->center.x-bot.player.x,pad->center.y-bot.player.y)>pad->radius+1.f)
                         followStreets(bot,route,entry,dt);
                     else if (!walkTowards(bot,pad->center,dt)) bot.move(*this,dt,0,0,false);
@@ -1753,13 +1753,11 @@ struct Round : Runner {
         // The floor graph also runs under each platform. Follow the actual stairs
         // and steer around the telescope pedestal or the factory railings on top.
         const std::array<Point,5> path=mapKind==MapKind::PrintShop ? std::array<Point,5>{{
-            {23*side,2*side,0},{19*side,2*side,.3f},{3*side,2*side,spot.z},{0,2*side,spot.z},spot}} :
+            {33*side,2*side,0},{29.6f*side,2*side,.3f},{11*side,2*side,spot.z},{0,2*side,spot.z},spot}} :
             mapKind==MapKind::Bindery ? std::array<Point,5>{{
-            {2*side,12*side,0},{2*side,10.5f*side,.3f},{2*side,2*side,spot.z},{2*side,0,spot.z},spot}} :
+            {2*side,23*side,0},{2*side,21*side,.3f},{2*side,2*side,spot.z},{2*side,0,spot.z},spot}} :
             mapKind==MapKind::RecordRoom ? std::array<Point,5>{{
-            {19*side,33,0},{16*side,33,.3f},{6*side,33,1.8f},{3*side,33,1.8f},spot}} :
-            mapKind==MapKind::BlockStation ? std::array<Point,5>{{
-            {23*side,spot.y,0},{20*side,spot.y,.3f},{8*side,spot.y,spot.z},{3*side,spot.y,spot.z},spot}} :
+            {25*side,spot.y,0},{23.3f*side,spot.y,.3f},{6*side,spot.y,spot.z},{3*side,spot.y,spot.z},spot}} :
             mapKind==MapKind::FountainGarden ? std::array<Point,5>{{
             {19*side,-3,0},{16*side,-3,0},{7*side,-3,2.7f},{3*side,-3,2.7f},spot}} :
             nightWorkshop() ? std::array<Point,5>{{
