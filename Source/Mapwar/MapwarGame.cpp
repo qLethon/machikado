@@ -761,25 +761,52 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     if (!AuthoredStage) AddCityBackdrop(*Streets,Candidate,Geometry,Master,StreetColor);
     if (DistrictActor) DistrictActor->Destroy();
     DistrictActor = Streets;
+    auto lamp=[&](float x,float y,float z,FLinearColor color,float power,float radius,bool shadows=true) {
+        auto* light=NewObject<UPointLightComponent>(Streets);
+        light->SetupAttachment(Mesh);
+        Streets->AddInstanceComponent(light);
+        light->SetMobility(EComponentMobility::Movable);
+        light->SetRelativeLocation(World({x,y,z}));
+        light->SetLightColor(color);
+        light->SetIntensityUnits(ELightUnits::Candelas);
+        light->SetIntensity(power);
+        light->SetAttenuationRadius(radius*100.f);
+        light->SetSourceRadius(70.f);
+        if (!shadows) light->SetCastShadows(false);
+        light->RegisterComponent();
+    };
     if (Candidate.nightWorkshop()) {
-        auto lamp=[&](float x,float y,float z,FLinearColor color,float power,float radius) {
-            auto* light=NewObject<UPointLightComponent>(Streets);
-            light->SetupAttachment(Mesh);
-            Streets->AddInstanceComponent(light);
-            light->SetMobility(EComponentMobility::Movable);
-            light->SetRelativeLocation(World({x,y,z}));
-            light->SetLightColor(color);
-            light->SetIntensityUnits(ELightUnits::Candelas);
-            light->SetIntensity(power);
-            light->SetAttenuationRadius(radius*100.f);
-            light->SetSourceRadius(70.f);
-            light->RegisterComponent();
-        };
         for (float sign : {-1.f,1.f}) {
             lamp(-sign*3,sign*35,12.4f,FLinearColor(1,.71f,.41f),1400000,47);
             lamp(sign*39,0,15,FLinearColor(.44f,.64f,1),950000,58);
         }
         lamp(0,0,16,FLinearColor(1,.87f,.64f),1150000,40);
+    } else if (district::isHandmadeArena(Candidate.mapKind)) {
+        using district::MapKind;
+        const FLinearColor warm(1.f,.85f,.63f), cool(.65f,.83f,1.f);
+        // Light the junctions under roofs. Small, unshadowed fixtures keep
+        // doors and stairs legible without lighting the whole arena.
+        for (float side : {-1.f,1.f}) {
+            switch (Candidate.mapKind) {
+            case MapKind::PrintShop:
+                lamp(24*side,-19*side,3.5f,warm,260000,11.f,false);
+                break;
+            case MapKind::RecordRoom:
+                lamp(7.5f*side,-34.5f,4.1f,warm,270000,11.f,false);
+                break;
+            case MapKind::BlockStation:
+                lamp(13*side,-18.6f,4.6f,warm,280000,12.f,false);
+                break;
+            case MapKind::Bindery:
+                lamp(0,16*side,6.6f,warm,500000,13.f,false);
+                break;
+            case MapKind::RadioBench:
+                lamp(6.5f*side,-20.5f,-.95f,cool,40000,8.5f,false);
+                break;
+            default:
+                break;
+            }
+        }
     }
     BoundaryMesh = NewObject<UProceduralMeshComponent>(Streets);
     BoundaryMesh->SetupAttachment(Mesh);
