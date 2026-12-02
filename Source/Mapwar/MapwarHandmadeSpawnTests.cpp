@@ -66,6 +66,19 @@ bool FMapwarHandmadeSpawnCover::RunTest(const FString&) {
             TestFalse(FString::Printf(TEXT("%s: red seat %d and blue seat %d are screened in both directions"),arena.folder,r,b),
                 spawnExposed(game,red[r].feet,blue[b].feet) || spawnExposed(game,blue[b].feet,red[r].feet));
         }
+        if (arena.kind==MapKind::BlockStation) {
+            constexpr Point observers[]{{0,0,0},{0,-26,0},{0,26,0},{0,0,10.8f},{7,4,10.8f},{-7,-4,10.8f}};
+            for (float side : {-1.f,1.f}) for (float x : {-40.f,-24.f,0.f,24.f,40.f}) {
+                const Point feet{x,25.f*side,-3};
+                TestTrue(TEXT("The underground route has standing room"),game.bodyFits(feet.x,feet.y,feet.z,standingHeight));
+                for (Point observer : observers)
+                    TestFalse(TEXT("The side route is screened from the yard, roof and signal deck"),
+                        spawnExposed(game,observer,feet));
+            }
+            // This diagonal crosses the seam between the roof triangles.
+            TestFalse(TEXT("A ray along a roof seam cannot reach the tunnel"),
+                game.clear({0,-26,eyeHeight(0)},{-24,-25,-1.6f}));
+        }
     }
     TestTrue(TEXT("The original district reloads"),controller->InstallDistrict(originalFolder));
     controller->Game.mode=originalMode;

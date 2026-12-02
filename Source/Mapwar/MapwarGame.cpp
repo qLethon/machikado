@@ -796,7 +796,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
                 lamp(4.8f*side,0,1.5f,cool,22000,7.5f,false);
                 break;
             case MapKind::BlockStation:
-                lamp(13*side,-18.6f,4.6f,warm,280000,12.f,false);
+                for (float x : {-37.f,-21.f,-7.f,7.f,21.f,37.f}) lamp(x,27*side,-1.15f,warm,72000,12.f,false);
                 break;
             case MapKind::Bindery:
                 lamp(0,16*side,6.6f,warm,500000,13.f,false);

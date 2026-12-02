@@ -353,56 +353,92 @@ def records():
 
 def station():
     arena = Arena("BlockStation", "積み木の車庫", (183, 139, 117), (74, 71, 94), (227, 194, 98))
-    bounds = (-46, -26, 46, 24)
-    arena.build_surface("floor", *bounds, 0)
-    arena.edge(rect_poly(*bounds), 5)
-    arena.seats("red", -37, -13, 0)
-    arena.seats("blue", 37, -13, math.pi)
+    ground = [rect_poly(-48, -12, 48, 12)]
+    underground = []
+    for lane in (-1, 1):
+        y0, y1 = sorted((12*lane, 22*lane))
+        for x0, x1 in ((-48, -45), (-35, 35), (45, 48)):
+            ground.append(rect_poly(x0, y0, x1, y1))
+        for x0, x1 in ((-45, -35), (35, 45)):
+            underground.append(rect_poly(x0, y0, x1, y1))
+        y0, y1 = sorted((22*lane, 32*lane))
+        underground.append(rect_poly(-48, y0, 48, y1))
+    arena.build_surface_poly("floor", ground+underground, [0]*len(ground)+[-3]*len(underground))
+
+    # The roof and retaining walls are continuous across the protected routes.
+    # Their only openings face the stair halls beside each base.
+    for side in (-1, 1):
+        x0, x1 = sorted((47.6*side, 48*side))
+        arena.box("trim", (x0,-32,-3), (x1,32,5))
+        y0, y1 = sorted((31.6*side, 32*side))
+        arena.box("trim", (-48,y0,-3), (48,y1,5))
+
+    for lane in (-1, 1):
+        near, far = sorted((22*lane, 32*lane))
+        arena.deck((-48, near, 48, far), 0, "steel")
+        # An inset ceiling panel covers the diagonal join of the roof mesh.
+        arena.box("rubber", (-48,near,-.78), (48,far,-.64))
+        for x in (-37,-21,-7,7,21,37):
+            arena.box("glass",(x-.65,27*lane-.25,-.94),(x+.65,27*lane+.25,-.77))
+        y0, y1 = sorted((21.6*lane, 22*lane))
+        for x0, x1 in ((-48,-45), (-35,35), (45,48)):
+            arena.box("trim", (x0,y0,-3), (x1,y1,.05))
+
+        for side in (-1, 1):
+            def hall_box(x0, y0, x1, y1, bottom, top, key):
+                left, right = sorted((x0*side, x1*side))
+                inside, outside = sorted((y0*lane, y1*lane))
+                arena.box(key, (left,inside,bottom), (right,outside,top))
+
+            # Offset the door to the back of the base and turn again at the foot
+            # of the stairs. A straight line from the yard cannot reach the hall.
+            hall_box(34.65,9.1,35,22,-3,3.4,"steel")
+            hall_box(45,12,45.35,22,-3,3.4,"steel")
+            hall_box(35,9.1,45.35,9.5,0,3.4,"trim")
+            hall_box(35,9.08,45.35,22,2.85,3.4,"trim")
+            # Close the apron above the lower throat so the surface roof has
+            # no view back up the stairs past the tunnel ceiling.
+            hall_box(34.65,21.75,45.35,22.25,-.58,3.4,"steel")
+            arena.stairs((40*side,22*lane),(0,-lane),10,10,base=-3,key="steel")
+
+            # Alternating turns cut any diagonal line through both thresholds.
+            for x, start, stop in ((32,22,27.2), (24,26.8,32)):
+                hall_box(x-.25,start,x+.25,stop,-3,-.55,"steel")
+                arena.chart_walls.append(((x*side,start*lane),(x*side,stop*lane)))
+
     for side, key in ((-1, "red"), (1, "blue")):
-        arena.shelter(37*side, -13, side, key)
-        x = 28 * side
-        arena.block((x-1, -18, x+1, -1.5), 3.75, key)
-        arena.rack((x-2.2, 4, x+2.2, 8), key, height=2.8)
+        arena.seats(key, 39*side, 0, 0 if side<0 else math.pi)
+        arena.shelter(39*side, 0, side, key)
+        arena.partition("y",31*side,-18,18,5.1,((-11,-7.6),(7.6,11)),key)
+        arena.partition("y",27*side,-15,15,3.85,((-5,5),),"steel")
 
-        # A pair of toy maintenance wagons shelter the low return aisle.
-        x = 16 * side
-        arena.block((x-4.4, -21, x+4.4, -17), 1.05, "steel")
-        arena.box("accent", (x-4.5, -21.12, .77), (x+4.5, -16.88, .96))
-        for wheel in (-3.3, 3.3):
-            for y in (-20.55, -17.45):
-                arena.prism("rubber", x+wheel, y, .05, .49, .68, sides=12)
-        for bin_x in (-2.6, 2.6):
-            arena.box(key, (x+bin_x-1.15, -20.6, 1.05), (x+bin_x+1.15, -18.2, 1.69))
+        # Two loading sheds frame the yard, with the pad trajectories kept open.
+        x = 13*side
+        y = 13*side
+        arena.partition("x",y-2.7,x-6,x+6,3.75,((x-2.4,x+2.4),),"trim")
+        arena.partition("x",y+3.4,x-6,x+6,3.75,((x-1.9,x+1.9),),"steel")
+        arena.box("glass",(x-6.4,y-3.05,3.63),(x+6.4,y+3.7,4.05))
+        arena.rack((x-6.2,y-2.3,x-4,y+2.9),"paper",height=2.8)
+        arena.jump_pad(19*side,0,0,(3.8*side,0,10.8))
 
-        x = 10 * side
-        arena.block((x-2.1, -7, x+2.1, -4.6), 1.04, "accent")
-        arena.rack((x-2, 19.3, x+2, 22.3), "paper", height=2.1)
-
-        arena.stairs((28.2*side, 13), (-1.2*side, 0), 6, 16)
-
-    # The concourse looks over the tracks. At track level, a low maintenance
-    # duct crosses between the yard and the rear service apron.
-    arena.deck((-9, 7, 9, 21), 4.8)
-    for y in (7.2, 20.8):
-        arena.railing((-8.7, y), (8.7, y), 4.8)
-    for x in (-5.2, 5.2):
-        for y in (8.7, 19.3):
-            arena.block((x-.24, y-.24, x+.24, y+.24), 8.2, "steel")
-    for i in range(6):
-        x = -6 + 2*i
-        arena.box("accent" if i%2==0 else "trim", (x, 8.2, 8.16), (x+2, 19.8, 8.44))
-    arena.box("glass", (-3.9, 19.4, 6.8), (3.9, 19.7, 7.46))
-    for x in (-1.9, 1.9):
-        arena.block((x-.28, 7, x+.28, 21), 1.48, "rubber")
-    arena.box("steel", (-2.1, 7, 1.2), (2.1, 21, 1.51))
-
-    # Two doors from the shunting yard lead into an enclosed freight shed.
-    arena.partition("x", -15.3, -25, 25, 5.4, ((-21, -17), (-4, 4), (17, 21)), "steel")
-    for x in (-25, 25):
-        arena.partition("y", x, -22, -15.3, 5.4, ((-20.8,-17.1),), "trim")
-    arena.box("trim", (-25.5, -22.3, 5.12), (25.5, -15, 5.54))
-    arena.scanner = [0, 13, 4.8]
+    # The overhead signal box has open landing ends and separate drop points.
+    # Other roofs in the yard are below the reach needed to jump onto it.
+    arena.deck((-8.4,-5.7,8.4,5.7),10.8,"accent")
+    for x in (-6.6,6.6):
+        for y in (-4.7,4.7):
+            arena.block((x-.8,y-.8,x+.8,y+.8),10.2,"steel")
+            for z in (2.6,5.2,7.8):
+                arena.box("hazard",(x-.86,y-.88,z),(x+.86,y+.88,z+.28))
+    for y in (-5.52,5.52):
+        arena.railing((-8.2,y),(-1.6,y),10.8)
+        arena.railing((1.6,y),(8.2,y),10.8)
+    arena.box("trim",(-4.5,-2.8,14.0),(4.5,2.8,14.42))
+    for x in (-4.25,4.25):
+        for y in (-2.55,2.55):
+            arena.box("steel",(x-.22,y-.22,10.8),(x+.22,y+.22,14.0))
+    arena.scanner = [0,0,10.8]
     return arena
+
 
 def bindery():
     arena = Arena("Bindery", "製本棚の回廊", (183, 149, 114), (83, 55, 47), (180, 113, 62))
