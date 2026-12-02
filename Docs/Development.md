@@ -36,6 +36,12 @@
 
 武器の設定と計測条件、キャラクター音声の生成元、実機での性能計測はそれぞれの資料にあります。[装備の仕様](https://github.com/qLethon/machikado/blob/main/Docs/WeaponVariants.md) · [武器の挙動](https://github.com/qLethon/machikado/blob/main/Docs/WeaponBehavior.md) · [バランスの評価](https://github.com/qLethon/machikado/blob/main/Docs/WeaponBalance.md) · [ノクスの音声](https://github.com/qLethon/machikado/blob/main/Docs/NoxVoice.md) · [性能計測](https://github.com/qLethon/machikado/blob/main/Docs/PerformanceDiagnostics.md)
 
+## 手作りの対戦アリーナを更新する
+
+`uv run Tools/Art/Stages/arenas.py` で印刷工房、レコード修理室、積み木の車庫、製本棚の回廊、ラジオ試験台のメッシュ・ナビ・地図画像を再生成します。元の形状、出現地点、スキャナーやジャンプ台は同じスクリプトで編集します。
+
+この5枚では、小型マップの下限をキャストの床面（90 × 45 m、4,050 m²）とします。円環などは、外接寸法の中にある穴を除いた床面積で比べます。
+
 ## 座標から街を生成する
 
 同梱の関内とゲーム内のピンは、同じ生成処理を使います。東京駅を中心に500 m四方の街を作り、ゲームで開く例です。

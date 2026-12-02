@@ -151,14 +151,17 @@ inline float bodyHeight(float crouch) {
 inline float eyeHeight(float crouch) { return bodyHeight(crouch) - eyeToCrown; }
 // Map messages use these values. Keep existing district IDs stable.
 // Cast is a Mapwar Builder export (Content/District/Cast) played with its authored spawns and antenna.
-enum class MapKind { City = 0, Pin = 1, NightWorkshop = 2, ScanRoom = 3, OsakaExpo = 4, Apartment = 5, Factory = 6, FountainGarden = 7, Cast = 8 };
+enum class MapKind { City = 0, Pin = 1, NightWorkshop = 2, ScanRoom = 3, OsakaExpo = 4, Apartment = 5, Factory = 6, FountainGarden = 7, Cast = 8,
+                     PrintShop = 9, RecordRoom = 10, BlockStation = 11, Bindery = 12, RadioBench = 13 };
 inline constexpr std::array fixedRooms{MapKind::NightWorkshop, MapKind::ScanRoom, MapKind::OsakaExpo,
-                                      MapKind::Apartment, MapKind::Factory, MapKind::FountainGarden, MapKind::Cast};
+                                      MapKind::Apartment, MapKind::Factory, MapKind::FountainGarden, MapKind::Cast,
+                                      MapKind::PrintShop, MapKind::RecordRoom, MapKind::BlockStation, MapKind::Bindery, MapKind::RadioBench};
+inline bool isHandmadeArena(MapKind kind) { return kind>=MapKind::PrintShop && kind<=MapKind::RadioBench; }
 inline bool isFixedRoom(MapKind kind) { return std::find(fixedRooms.begin(),fixedRooms.end(),kind)!=fixedRooms.end(); }
 enum class Mode { FreeForAll, Explore, CaptureBattery, Sabotage };
 inline bool teamMode(Mode mode) { return mode==Mode::CaptureBattery || mode==Mode::Sabotage; }
 inline bool supportsTeamMode(MapKind kind,Mode mode) {
-    if (kind==MapKind::FountainGarden) return teamMode(mode);
+    if (kind==MapKind::FountainGarden || isHandmadeArena(kind)) return teamMode(mode);
     if (mode==Mode::CaptureBattery) return kind==MapKind::Apartment || kind==MapKind::NightWorkshop;
     if (mode==Mode::Sabotage) return kind==MapKind::Factory || kind==MapKind::NightWorkshop || kind==MapKind::Cast;
     return false;
@@ -759,7 +762,9 @@ struct Round : Runner {
     }
     void prepareArena(Point start) {
         const int cell = index(start.x,start.y);
-        arenaCells = StreetSearch(nav,cell,-1,gridWidth).cells;
+        const bool authored=isHandmadeArena(mapKind);
+        if (authored) prepareBatteryRoutes();
+        arenaCells = StreetSearch(nav,cell,-1,gridWidth,authored ? &batteryWalkEdges : nullptr).cells;
         randomState += uint32_t(cell)+11;
     }
     Point arenaSpawn(const Participants& occupied) {
@@ -768,6 +773,8 @@ struct Round : Runner {
         const size_t first = size_t(random()*count);
         int best = -1;
         float farthest = -1;
+        const bool preferCover=isHandmadeArena(mapKind);
+        bool bestCovered=false;
         const auto clearance = [&](Point p) {
             float nearest = std::numeric_limits<float>::infinity();
             for (auto* other : occupied) if (other) {
@@ -780,9 +787,20 @@ struct Round : Runner {
             const int cell = arenaCells[(first+offset)%count];
             const auto p=cellCenter(cell);
             const float nearest = clearance(p);
-            if (nearest<=farthest || (collision.active() && !free(p.x,p.y))) continue;
-            if (nearest >= 60.f*60.f) return standingAt(cell);
-            if (nearest > farthest) { best = cell; farthest = nearest; }
+            if ((nearest<=farthest && (!preferCover || bestCovered)) ||
+                (collision.active() && !free(p.x,p.y))) continue;
+            const auto candidate=standingAt(cell);
+            const bool covered=preferCover && nearest>1.f &&
+                std::none_of(occupied.begin(),occupied.end(),[&](const Runner* other) {
+                    return other && !other->waitingToRespawn() && clear(other->player,candidate);
+                });
+            if (bestCovered && !covered) continue;
+            if (nearest>=60.f*60.f && (!preferCover || covered)) return candidate;
+            if (covered!=bestCovered || nearest>farthest) {
+                best=cell;
+                farthest=nearest;
+                bestCovered=covered;
+            }
         }
         Point spawn = best>=0 ? standingAt(best) : roadSpawn(0,0);
         if (farthest < 1.f) {
@@ -823,7 +841,7 @@ struct Round : Runner {
         return standingAt(best);
     }
     Point batteryBase(int team) const {
-        if (mapKind==MapKind::FountainGarden) return sabotageGate(team);
+        if (mapKind==MapKind::FountainGarden || isHandmadeArena(mapKind)) return sabotageGate(team);
         if (!nightWorkshop()) return BatteryMatch::bases[team];
         const float side=team==0 ? -1.f : 1.f;
         return {side,side*35.f,0}; // Clear floor beneath each writing desk.
@@ -841,6 +859,10 @@ struct Round : Runner {
     Point teamGateSpawn(int team,int slot) const {
         constexpr float offsets[]{0,-4,4,-8,8};
         const float side=team==0 ? -1.f : 1.f;
+        if (!authoredSpawns[team].empty()) {
+            const auto feet=authoredSpawns[team][slot%authoredSpawns[team].size()].feet;
+            return {feet.x,feet.y,feet.z+eyeHeight(0)};
+        }
         const auto gate=sabotageGate(team);
         // The garden gates face east/west. Use the back row first, behind the dock.
         if (mapKind==MapKind::FountainGarden)
@@ -852,7 +874,8 @@ struct Round : Runner {
     }
     Point batterySpawn(int id) const {
         const int member=teamSlot(id);
-        if (nightWorkshop() || mapKind==MapKind::FountainGarden) return teamGateSpawn(battery.teams[id],member);
+        if (nightWorkshop() || mapKind==MapKind::FountainGarden || isHandmadeArena(mapKind))
+            return teamGateSpawn(battery.teams[id],member);
         const auto base=batteryBase(battery.teams[id]);
         const float offset=battery.teams[id]==0 ? 1.f : -1.f;
         return roadSpawn(base.x+offset*(2.f+2.f*(member%3)),base.y+2.f*(1+member/3));
@@ -975,7 +998,7 @@ struct Round : Runner {
                        std::hypot(other->player.x-eye.x,other->player.y-eye.y)<2*hitRadius+1.f;
             });
         };
-        if (nightWorkshop() || mapKind==MapKind::FountainGarden) {
+        if (nightWorkshop() || mapKind==MapKind::FountainGarden || isHandmadeArena(mapKind)) {
             const int previous=battery.lastRespawn[id],team=battery.teams[id];
             const int first=previous<0 ? teamSlot(id) : (previous+1)%maxPlayers;
             for (int i=0;i<maxPlayers;++i) {
@@ -1115,7 +1138,7 @@ struct Round : Runner {
         resetForSpawn();
         player = roadSpawn(east,north);
         yaw = random()*2*pi;
-        if (mapKind==MapKind::Cast && !authoredSpawns[0].empty()) {
+        if ((mapKind==MapKind::Cast || (isHandmadeArena(mapKind) && mode!=Mode::FreeForAll)) && !authoredSpawns[0].empty()) {
             const auto& red=authoredSpawns[0].front();
             player={red.feet.x,red.feet.y,red.feet.z+eyeHeight(0)};
             yaw=red.yaw;
@@ -1364,7 +1387,7 @@ struct Round : Runner {
             victim->padMotion={};
             return true;
         }
-        const auto spawn=builderStage ? roadSpawn(mapStart.x,mapStart.y) : arenaSpawn(players);
+        const auto spawn=builderStage && !isHandmadeArena(mapKind) ? roadSpawn(mapStart.x,mapStart.y) : arenaSpawn(players);
         const int points = victim->score, hitsLanded = victim->hits, shotsTaken = victim->shots, deaths = victim->respawns;
         const Weapon equipped = victim->weapon;
         const auto lastEquipped = victim->previousWeapon;
@@ -1657,8 +1680,8 @@ struct Round : Runner {
     void followStreets(Runner& bot, BotRoute& route, Point goal, float dt) {
         const int end=index(goal.x,goal.y);
         const bool batteryRoute=mode==Mode::CaptureBattery;
-        const bool teamRoute=batteryRoute || mode==Mode::Sabotage;
-        if (teamRoute) prepareBatteryRoutes();
+        const bool sweptRoute=batteryRoute || mode==Mode::Sabotage || isHandmadeArena(mapKind);
+        if (sweptRoute) prepareBatteryRoutes();
         if (route.life!=bot.respawns || (batteryRoute ? route.destination!=end : elapsed>=route.replanAt)) {
             Point entry=bot.player;
             // The solo battery opponent must walk off the furniture before
@@ -1668,16 +1691,16 @@ struct Round : Runner {
                 entry=platforms[battery.lastRespawn[1]/platforms[0].probes.size()].exit;
             }
             const int start=index(entry.x,entry.y);
-            StreetSearch search(nav,start,end,gridWidth,teamRoute ? &batteryWalkEdges : nullptr);
+            StreetSearch search(nav,start,end,gridWidth,sweptRoute ? &batteryWalkEdges : nullptr);
             route.steps = search.routeTo(end);
-            if (teamRoute && start>=0 && start!=end && !route.steps.empty()) route.steps.push_back(start);
+            if (sweptRoute && start>=0 && start!=end && !route.steps.empty()) route.steps.push_back(start);
             route.destination=end;
             route.replanAt = elapsed+2.f;
             route.life = bot.respawns;
         }
         while (!route.steps.empty()) {
             // Cross open squares directly and keep waypoints at obstructed corners.
-            while (!teamRoute && route.steps.size()>1) {
+            while (!sweptRoute && route.steps.size()>1) {
                 const auto shortcut=cellCenter(route.steps[route.steps.size()-2]);
                 if (!clear(bot.player,shortcut)) break;
                 route.steps.pop_back();
@@ -1710,9 +1733,32 @@ struct Round : Runner {
                 return;
             }
         }
+        if (mapKind==MapKind::RadioBench || mapKind==MapKind::BlockStation) {
+            // Let the pad complete its arc without steering into the deck edge.
+            if (bot.airborne) bot.move(*this,dt,0,0,false);
+            else {
+                const auto pad=std::find_if(jumpPads.begin(),jumpPads.end(),[side](const JumpPad& p) {
+                    return p.center.x*side>0;
+                });
+                if (pad!=jumpPads.end()) {
+                    const Point entry{pad->center.x+side*(pad->radius+1.5f),pad->center.y,0};
+                    if (std::hypot(entry.x-bot.player.x,entry.y-bot.player.y)>2.f &&
+                        std::hypot(pad->center.x-bot.player.x,pad->center.y-bot.player.y)>pad->radius+1.f)
+                        followStreets(bot,route,entry,dt);
+                    else if (!walkTowards(bot,pad->center,dt)) bot.move(*this,dt,0,0,false);
+                }
+            }
+            return;
+        }
         // The floor graph also runs under each platform. Follow the actual stairs
         // and steer around the telescope pedestal or the factory railings on top.
-        const std::array<Point,5> path=mapKind==MapKind::FountainGarden ? std::array<Point,5>{{
+        const std::array<Point,5> path=mapKind==MapKind::PrintShop ? std::array<Point,5>{{
+            {33*side,2*side,0},{29.6f*side,2*side,.3f},{11*side,2*side,spot.z},{0,2*side,spot.z},spot}} :
+            mapKind==MapKind::Bindery ? std::array<Point,5>{{
+            {2*side,23*side,0},{2*side,21*side,.3f},{2*side,2*side,spot.z},{2*side,0,spot.z},spot}} :
+            mapKind==MapKind::RecordRoom ? std::array<Point,5>{{
+            {25*side,spot.y,0},{23.3f*side,spot.y,.3f},{6*side,spot.y,spot.z},{3*side,spot.y,spot.z},spot}} :
+            mapKind==MapKind::FountainGarden ? std::array<Point,5>{{
             {19*side,-3,0},{16*side,-3,0},{7*side,-3,2.7f},{3*side,-3,2.7f},spot}} :
             nightWorkshop() ? std::array<Point,5>{{
             {4*side,27*side,0},{4*side,8.5f*side,6.5f},{5.7f*side,8*side,6.5f},

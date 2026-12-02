@@ -441,8 +441,9 @@ class Stage:
         self.hazards.append({"min": list(lo), "max": list(hi), "damage": damage})
 
     # Output -------------------------------------------------------------
-    def write(self, extra_manifest=None):
-        out = ROOT / "Content/District/Stages" / self.id
+    def write(self, extra_manifest=None, *, out=None):
+        if out is None:
+            out = ROOT / "Content/District/Stages" / self.id
         (out / "Facades").mkdir(parents=True, exist_ok=True)
         for old in (out / "Facades").glob("Kannai_*.jpg"):
             old.unlink()
@@ -518,10 +519,11 @@ class Stage:
             raise ValueError(f"stage reaches {reach:.0f} m; the district allows 250 m")
         return max(60, grid)
 
-    def navigation(self):
+    def navigation(self, *, include_walks=True):
         """Walkable cells are 2 m cells whose centre lies at least 0.6 m inside a walkable polygon."""
         polygons = [(p, z) for p, z in self.surface["parts"]] if self.surface_walkable else []
-        polygons += [(p, z) for p, z, _, _ in self.walks]
+        if include_walks:
+            polygons += [(p, z) for p, z, _, _ in self.walks]
         g = self.grid
         cells = np.zeros((g, g), np.uint8)
         elev = np.zeros((g, g), "<f4")

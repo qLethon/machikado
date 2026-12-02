@@ -158,6 +158,11 @@ FString FixedRoomFolder(district::MapKind kind) {
     if (kind==district::MapKind::Factory) return Data(TEXT("Factory"));
     if (kind==district::MapKind::FountainGarden) return Data(TEXT("FountainGarden"));
     if (kind==district::MapKind::Cast) return Data(TEXT("Cast"));
+    if (kind==district::MapKind::PrintShop) return Data(TEXT("PrintShop"));
+    if (kind==district::MapKind::RecordRoom) return Data(TEXT("RecordRoom"));
+    if (kind==district::MapKind::BlockStation) return Data(TEXT("BlockStation"));
+    if (kind==district::MapKind::Bindery) return Data(TEXT("Bindery"));
+    if (kind==district::MapKind::RadioBench) return Data(TEXT("RadioBench"));
     return {};
 }
 }
@@ -429,7 +434,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
             if (FPaths::IsSamePath(Folder,FixedRoomFolder(kind))) { Candidate.mapKind=kind; break; }
     }
     // Builder exports shipped as a map keep the stage's stacked floors, but are full game maps.
-    const bool AuthoredStage=BuilderStage || Candidate.mapKind==district::MapKind::Cast;
+    const bool AuthoredStage=BuilderStage || Candidate.mapKind==district::MapKind::Cast || district::isHandmadeArena(Candidate.mapKind);
     Candidate.builderStage=AuthoredStage;
     if (Candidate.nightWorkshop()) Candidate.mapStart={0,-22,0};
     if (Candidate.mapKind==district::MapKind::ScanRoom) Candidate.mapStart={1,1,0};
@@ -486,6 +491,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     std::vector<district::BuilderVolume> Volumes;
     if (!ReadDistrictSettings(Manifest,Geometry.batch.size(),FirstRoad,BatchUse,Candidate.jumpPads,Candidate.hazards,Volumes,
                               TextureIndices,Candidate.authoredShotFloors,Candidate.authoredScanner,Candidate.authoredSpawns,Candidate.authoredChart)) return false;
+    if (district::isHandmadeArena(Candidate.mapKind)) Candidate.mapStart=Candidate.sabotageGate(0);
     uint32 Layout[]={uint32(Candidate.gridWidth),uint32(Candidate.meshFloor)};
     PreparedHash.Update(reinterpret_cast<const uint8*>(Layout),sizeof(Layout));
     if (!BatchUse.empty()) PreparedHash.Update(reinterpret_cast<const uint8*>(BatchUse.data()),BatchUse.size());
@@ -524,6 +530,21 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     for (const auto& Pad : Candidate.jumpPads) {
         const float Values[]={Pad.center.x,Pad.center.y,Pad.center.z,Pad.radius,Pad.landing.x,Pad.landing.y,Pad.landing.z};
         CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
+    }
+    if (district::isHandmadeArena(Candidate.mapKind)) {
+        for (const auto& Spawns : Candidate.authoredSpawns) {
+            const uint32 Count=uint32(Spawns.size());
+            CollisionHash.Update(reinterpret_cast<const uint8*>(&Count),sizeof(Count));
+            for (const auto& Spawn : Spawns) {
+                const float Values[]={Spawn.feet.x,Spawn.feet.y,Spawn.feet.z,Spawn.yaw};
+                CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
+            }
+        }
+        if (Candidate.authoredScanner) {
+            const auto Spot=*Candidate.authoredScanner;
+            const float Values[]={Spot.x,Spot.y,Spot.z};
+            CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
+        }
     }
     if (Candidate.mapKind==district::MapKind::OsakaExpo) Candidate.collision.waterCeiling=2.f;
     // Garden rills have modeled, walkable beds 28 cm below the bridge decks.
@@ -740,25 +761,53 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     if (!AuthoredStage) AddCityBackdrop(*Streets,Candidate,Geometry,Master,StreetColor);
     if (DistrictActor) DistrictActor->Destroy();
     DistrictActor = Streets;
+    auto lamp=[&](float x,float y,float z,FLinearColor color,float power,float radius,bool shadows=true) {
+        auto* light=NewObject<UPointLightComponent>(Streets);
+        light->SetupAttachment(Mesh);
+        Streets->AddInstanceComponent(light);
+        light->SetMobility(EComponentMobility::Movable);
+        light->SetRelativeLocation(World({x,y,z}));
+        light->SetLightColor(color);
+        light->SetIntensityUnits(ELightUnits::Candelas);
+        light->SetIntensity(power);
+        light->SetAttenuationRadius(radius*100.f);
+        light->SetSourceRadius(70.f);
+        if (!shadows) light->SetCastShadows(false);
+        light->RegisterComponent();
+    };
     if (Candidate.nightWorkshop()) {
-        auto lamp=[&](float x,float y,float z,FLinearColor color,float power,float radius) {
-            auto* light=NewObject<UPointLightComponent>(Streets);
-            light->SetupAttachment(Mesh);
-            Streets->AddInstanceComponent(light);
-            light->SetMobility(EComponentMobility::Movable);
-            light->SetRelativeLocation(World({x,y,z}));
-            light->SetLightColor(color);
-            light->SetIntensityUnits(ELightUnits::Candelas);
-            light->SetIntensity(power);
-            light->SetAttenuationRadius(radius*100.f);
-            light->SetSourceRadius(70.f);
-            light->RegisterComponent();
-        };
         for (float sign : {-1.f,1.f}) {
             lamp(-sign*3,sign*35,12.4f,FLinearColor(1,.71f,.41f),1400000,47);
             lamp(sign*39,0,15,FLinearColor(.44f,.64f,1),950000,58);
         }
         lamp(0,0,16,FLinearColor(1,.87f,.64f),1150000,40);
+    } else if (district::isHandmadeArena(Candidate.mapKind)) {
+        using district::MapKind;
+        const FLinearColor warm(1.f,.85f,.63f), cool(.65f,.83f,1.f);
+        // Light the junctions under roofs. Small, unshadowed fixtures keep
+        // doors and stairs legible without lighting the whole arena.
+        for (float side : {-1.f,1.f}) {
+            switch (Candidate.mapKind) {
+            case MapKind::PrintShop:
+                lamp(24*side,-19*side,3.5f,warm,260000,11.f,false);
+                break;
+            case MapKind::RecordRoom:
+                lamp(7.5f*side,-34.5f,4.1f,warm,270000,11.f,false);
+                lamp(4.8f*side,0,1.5f,cool,22000,7.5f,false);
+                break;
+            case MapKind::BlockStation:
+                for (float x : {-37.f,-21.f,-7.f,7.f,21.f,37.f}) lamp(x,27*side,-1.15f,warm,72000,12.f,false);
+                break;
+            case MapKind::Bindery:
+                lamp(0,16*side,6.6f,warm,500000,13.f,false);
+                break;
+            case MapKind::RadioBench:
+                lamp(6.5f*side,-20.5f,-.95f,cool,40000,8.5f,false);
+                break;
+            default:
+                break;
+            }
+        }
     }
     BoundaryMesh = NewObject<UProceduralMeshComponent>(Streets);
     BoundaryMesh->SetupAttachment(Mesh);
@@ -792,7 +841,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     ConfigureGardenReflections(DistrictCamera, Game.mapKind);
     Game.setLoadout(Room.LocalLoadout());
     Game.onElimination=[this](const district::Round& source,const district::Elimination& e) {
-        if (&source==&Game && (!Game.builderStage || Game.mapKind==district::MapKind::Cast))
+        if (&source==&Game && (!Game.builderStage || district::isFixedRoom(Game.mapKind)))
             Profiles.Record(Room.Stage==ERoomStage::Offline ? 0 : Room.LocalId,e.killer,e.victim,e.weapon,e.victimWeapon);
     };
     if (!DistrictSky) DistrictSky=W->SpawnActor<ADistrictSky>();
@@ -1602,8 +1651,15 @@ bool AMapwarController::LobbyInput(float X,float Y,bool Click) {
         else if (edit && (press(EKeys::N) || hit(menu::workshopLocation) || press(EKeys::G) || hit(menu::scanLocation) ||
                           press(EKeys::E) || hit(menu::expoLocation) || press(EKeys::H) || hit(menu::apartmentLocation) ||
                           press(EKeys::F) || hit(menu::factoryLocation) || press(EKeys::J) || hit(menu::gardenLocation) ||
-                          press(EKeys::L) || hit(menu::castLocation))) {
-            const auto selected=(press(EKeys::L) || hit(menu::castLocation)) ? district::MapKind::Cast :
+                          press(EKeys::L) || hit(menu::castLocation) ||
+                          hit(menu::printLocation) || hit(menu::recordLocation) || hit(menu::blockLocation) ||
+                          hit(menu::binderyLocation) || hit(menu::radioLocation))) {
+            const auto selected=hit(menu::printLocation) ? district::MapKind::PrintShop :
+                hit(menu::recordLocation) ? district::MapKind::RecordRoom :
+                hit(menu::blockLocation) ? district::MapKind::BlockStation :
+                hit(menu::binderyLocation) ? district::MapKind::Bindery :
+                hit(menu::radioLocation) ? district::MapKind::RadioBench :
+                (press(EKeys::L) || hit(menu::castLocation)) ? district::MapKind::Cast :
                 (press(EKeys::J) || hit(menu::gardenLocation)) ? district::MapKind::FountainGarden :
                 (press(EKeys::F) || hit(menu::factoryLocation)) ? district::MapKind::Factory :
                 (press(EKeys::H) || hit(menu::apartmentLocation)) ? district::MapKind::Apartment :
@@ -2345,7 +2401,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         if (kind==district::MapKind::ScanRoom) location=TEXT("スキャンルーム");
         if (kind==district::MapKind::Apartment) location=UTF8_TO_TCHAR(menu::apartmentName);
         if (kind==district::MapKind::Factory) location=UTF8_TO_TCHAR(menu::factoryName);
-        if (kind==district::MapKind::Cast) location=UTF8_TO_TCHAR(menu::castName);
+        if (kind==district::MapKind::Cast || district::isHandmadeArena(kind)) location=UTF8_TO_TCHAR(menu::teamArenaName(kind));
         if (kind==district::MapKind::FountainGarden) location=UTF8_TO_TCHAR(menu::gardenName);
         if (kind==district::MapKind::OsakaExpo) location=TEXT("大阪・関西万博（夢洲）");
         const bool ready=solo || room.DistrictsReady();
@@ -2428,7 +2484,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         Canvas->K2_DrawTriangle(nullptr,{Tri});
     },[&] {
         auto Party=district::overlay::partyMap(G,PC->Room,Canvas);
-        Party.scanPulse=district::overlay::scanMarkAlpha(ScanSince)>0;
+        Party.scanPulse=district::overlay::scanMarkAlpha(ScanSince)>district::overlay::scanIdleAlpha;
         return Party;
     }());
     if (G.battle()) DrawBattleOverlay(PC,UI);

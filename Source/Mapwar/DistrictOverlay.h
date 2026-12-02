@@ -93,12 +93,12 @@ void boundary(const Round& map, Emit emit) {
 }
 
 // After a team claims the antenna, diamonds close on the enemies for scanIntro seconds.
-// Every scanPeriod the enemy marks reappear and fade out over scanFade seconds.
-constexpr float scanIntro=.3f, scanPeriod=5.f, scanFade=1.f;
+// Each pulse fades from full opacity to the persistent wall marker's opacity.
+constexpr float scanIntro=.3f, scanPeriod=5.f, scanFade=1.f, scanIdleAlpha=.5f;
 inline float scanMarkAlpha(float since) {
     if (!(since>=scanIntro)) return 0;
     const float t=std::fmod(since-scanIntro,scanPeriod);
-    return t<scanFade ? 1-t/scanFade : 0;
+    return t<scanFade ? 1-(1-scanIdleAlpha)*t/scanFade : scanIdleAlpha;
 }
 struct Pixel { float x, y; };
 struct PartyMap {
