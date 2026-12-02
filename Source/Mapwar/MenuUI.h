@@ -13,6 +13,11 @@ inline constexpr char factoryName[] = "トイキャスト工場";
 inline constexpr char gardenName[] = "泉の宮廷庭園";
 inline constexpr char castName[] = "キャスト";
 inline const char* teamArenaName(district::MapKind kind) {
+    if (kind==district::MapKind::PrintShop) return "印刷工房";
+    if (kind==district::MapKind::RecordRoom) return "レコード修理室";
+    if (kind==district::MapKind::BlockStation) return "積み木の分岐駅";
+    if (kind==district::MapKind::Bindery) return "製本棚の回廊";
+    if (kind==district::MapKind::RadioBench) return "ラジオ試験台";
     if (kind==district::MapKind::FountainGarden) return gardenName;
     if (kind==district::MapKind::Cast) return castName;
     if (kind==district::MapKind::NightWorkshop) return "真夜中の天文室";
@@ -67,10 +72,14 @@ constexpr LobbyControls standardLobby{changeRules,changeCharacter,changeLocation
 constexpr LobbyControls teamLobby{{80,125,362,58},{459,125,362,58},{838,125,362,58},{950,61,250,44}};
 constexpr Rect redRoster{80,202,550,286}, blueRoster{650,202,550,286}, autoTeam{80,509,220,42};
 constexpr Rect closeCharacters{1042,125,134,39}, closePanel{752,187,122,39}, applyRules{406,503,468,48};
-constexpr Rect defaultLocation{52,296,386,36}, worldMap{52,335,386,36}, workshopLocation{52,374,386,36},
-               scanLocation{52,413,386,36}, expoLocation{52,452,386,36}, apartmentLocation{52,491,386,36},
-               factoryLocation{52,530,386,36}, gardenLocation{52,569,386,36}, castLocation{52,608,386,36},
-               closeLocation{52,652,386,40};
+constexpr Rect defaultLocation{52,296,386,36}, worldMap{52,335,386,36}, closeLocation{52,652,386,40};
+constexpr Rect mapButton(int row, int column) { return {52.f+196.f*column,374.f+39.f*row,190,36}; }
+constexpr Rect workshopLocation=mapButton(0,0), scanLocation=mapButton(0,1),
+               expoLocation=mapButton(1,0), apartmentLocation=mapButton(1,1),
+               factoryLocation=mapButton(2,0), gardenLocation=mapButton(2,1),
+               castLocation=mapButton(3,0), printLocation=mapButton(3,1),
+               recordLocation=mapButton(4,0), blockLocation=mapButton(4,1),
+               binderyLocation=mapButton(5,0), radioLocation=mapButton(5,1);
 inline Rect characterCard(int index) { return {104.f+363.f*index,190,346,350}; }
 constexpr Rect rifleToggle{514,126,220,52}, rifleHold{746,126,234,52};
 constexpr Rect slower{514,274,42,42}, faster{938,274,42,42}, sensitivityTrack{570,274,354,42};
@@ -514,18 +523,27 @@ struct Canvas {
         const bool cast=kind==district::MapKind::Cast;
         text(52,238,20,workshop ? "真夜中の天文室　96 m × 96 m" : scan ? "スキャンルーム" :
              expo ? "大阪・関西万博　2 km × 2 km" : apartment ? apartmentName : factory ? "トイキャスト工場　96 m × 64 m" :
-             garden ? "泉の宮廷庭園　96 m × 64 m" : cast ? "キャスト（ビルダー製）" : "地図をクリックして出発地点を選択",Ink::Paper);
+             garden ? "泉の宮廷庭園　96 m × 64 m" : cast ? "キャスト（ビルダー製）" :
+             district::isHandmadeArena(kind) ? teamArenaName(kind) : "地図をクリックして出発地点を選択",Ink::Paper);
         if (expo) text(52,272,14,"出典　国土交通省 PLATEAU（2025年度）・非営利利用",Ink::Muted);
         if (editable) {
             action(defaultLocation,teamGates ? Glyph::Check : Glyph::Play,teamGates ? "このマップを選ぶ" : "ここから出発","Enter",Style::Primary);
             action(worldMap,Glyph::Globe,"世界地図","P");
-            action(workshopLocation,workshop ? Glyph::City : Glyph::Telescope,workshop ? "横浜・関内" : "真夜中の天文室","N");
-            action(scanLocation,scan ? Glyph::City : Glyph::Room,scan ? "横浜・関内" : "スキャンルーム","G");
-            action(expoLocation,expo ? Glyph::City : Glyph::Expo,expo ? "横浜・関内" : "大阪・関西万博","E");
-            action(apartmentLocation,apartment ? Glyph::City : Glyph::House,apartment ? "横浜・関内" : "おちゃづけの部屋","H");
-            action(factoryLocation,factory ? Glyph::City : Glyph::Building,factory ? "横浜・関内" : factoryName,"F");
-            action(gardenLocation,garden ? Glyph::City : Glyph::Fountain,garden ? "横浜・関内" : gardenName,"J");
-            action(castLocation,cast ? Glyph::City : Glyph::Antenna,cast ? "横浜・関内" : castName,"L");
+            action(workshopLocation,workshop ? Glyph::City : Glyph::Telescope,workshop ? "横浜・関内" : "真夜中の天文室","N",Style::Quiet);
+            action(scanLocation,scan ? Glyph::City : Glyph::Room,scan ? "横浜・関内" : "スキャンルーム","G",Style::Quiet);
+            action(expoLocation,expo ? Glyph::City : Glyph::Expo,expo ? "横浜・関内" : "大阪・関西万博","E",Style::Quiet);
+            action(apartmentLocation,apartment ? Glyph::City : Glyph::House,apartment ? "横浜・関内" : "おちゃづけ","H",Style::Quiet);
+            action(factoryLocation,factory ? Glyph::City : Glyph::Building,factory ? "横浜・関内" : factoryName,"F",Style::Quiet);
+            action(gardenLocation,garden ? Glyph::City : Glyph::Fountain,garden ? "横浜・関内" : gardenName,"J",Style::Quiet);
+            action(castLocation,cast ? Glyph::City : Glyph::Antenna,cast ? "横浜・関内" : castName,"L",Style::Quiet);
+            auto arena=[&](Rect bounds,district::MapKind map,Glyph icon) {
+                action(bounds,kind==map ? Glyph::City : icon,kind==map ? "横浜・関内" : teamArenaName(map),"",Style::Quiet);
+            };
+            arena(printLocation,district::MapKind::PrintShop,Glyph::Building);
+            arena(recordLocation,district::MapKind::RecordRoom,Glyph::Room);
+            arena(blockLocation,district::MapKind::BlockStation,Glyph::Building);
+            arena(binderyLocation,district::MapKind::Bindery,Glyph::Room);
+            arena(radioLocation,district::MapKind::RadioBench,Glyph::Antenna);
         }
         action(closeLocation,Glyph::Back,"戻る","Esc",Style::Quiet);
     }

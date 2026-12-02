@@ -441,8 +441,9 @@ class Stage:
         self.hazards.append({"min": list(lo), "max": list(hi), "damage": damage})
 
     # Output -------------------------------------------------------------
-    def write(self, extra_manifest=None):
-        out = ROOT / "Content/District/Stages" / self.id
+    def write(self, extra_manifest=None, *, out=None):
+        if out is None:
+            out = ROOT / "Content/District/Stages" / self.id
         (out / "Facades").mkdir(parents=True, exist_ok=True)
         for old in (out / "Facades").glob("Kannai_*.jpg"):
             old.unlink()

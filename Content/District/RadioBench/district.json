@@ -1,0 +1,350 @@
+{
+  "name": "ラジオ試験台",
+  "playable_metres": [
+    90.0,
+    54.0
+  ],
+  "hazards": [
+    {
+      "min": [
+        -60,
+        -60,
+        -1000
+      ],
+      "max": [
+        60,
+        60,
+        -0.7
+      ],
+      "damage": 9999
+    }
+  ],
+  "jump_pads": [
+    {
+      "center": [
+        -15,
+        1,
+        0.08
+      ],
+      "landing": [
+        -3,
+        1,
+        12
+      ],
+      "radius": 2.5
+    },
+    {
+      "center": [
+        15,
+        1,
+        0.08
+      ],
+      "landing": [
+        3,
+        1,
+        12
+      ],
+      "radius": 2.5
+    }
+  ],
+  "stage": {
+    "id": "RadioBench",
+    "build_surface": [
+      {
+        "polygon": [
+          [
+            -45,
+            -27
+          ],
+          [
+            45,
+            -27
+          ],
+          [
+            45,
+            27
+          ],
+          [
+            -45,
+            27
+          ]
+        ],
+        "z": 0.0
+      }
+    ],
+    "boundary": "wall",
+    "walkable": [
+      {
+        "polygon": [
+          [
+            -45,
+            -27
+          ],
+          [
+            45,
+            -27
+          ],
+          [
+            45,
+            27
+          ],
+          [
+            -45,
+            27
+          ]
+        ],
+        "z": 0.0
+      },
+      {
+        "polygon": [
+          [
+            -7,
+            -6
+          ],
+          [
+            7,
+            -6
+          ],
+          [
+            7,
+            6
+          ],
+          [
+            -7,
+            6
+          ]
+        ],
+        "z": 12.0
+      }
+    ],
+    "grid_cells": 60,
+    "materials": {
+      "trim": {
+        "sheet": "Facades/Kannai_0.jpg",
+        "tile_m": 12.0
+      },
+      "accent": {
+        "sheet": "Facades/Kannai_1.jpg",
+        "tile_m": 12.0
+      },
+      "red": {
+        "sheet": "Facades/Kannai_2.jpg",
+        "tile_m": 10.0
+      },
+      "blue": {
+        "sheet": "Facades/Kannai_3.jpg",
+        "tile_m": 10.0
+      },
+      "pad": {
+        "sheet": "Facades/Kannai_4.jpg",
+        "tile_m": 10.0
+      },
+      "pad_rim": {
+        "sheet": "Facades/Kannai_5.jpg",
+        "tile_m": 10.0
+      },
+      "floor@walk": {
+        "sheet": "Facades/Kannai_6.jpg",
+        "tile_m": 16.0
+      },
+      "accent@walk": {
+        "sheet": "Facades/Kannai_7.jpg",
+        "tile_m": 12.0
+      }
+    }
+  },
+  "authored_spawns": [
+    {
+      "team": "red",
+      "position": [
+        -37.0,
+        1.0,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -37.0,
+        -1.2,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -37.0,
+        3.2,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -37.0,
+        -3.4,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -37.0,
+        5.4,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -39.4,
+        1.0,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -39.4,
+        -1.2,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -39.4,
+        3.2,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -39.4,
+        -3.4,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "red",
+      "position": [
+        -39.4,
+        5.4,
+        0
+      ],
+      "yaw_rad": 0
+    },
+    {
+      "team": "blue",
+      "position": [
+        37.0,
+        1.0,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        37.0,
+        3.2,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        37.0,
+        -1.2,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        37.0,
+        5.4,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        37.0,
+        -3.4,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        39.4,
+        1.0,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        39.4,
+        3.2,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        39.4,
+        -1.2,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        39.4,
+        5.4,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    },
+    {
+      "team": "blue",
+      "position": [
+        39.4,
+        -3.4,
+        0
+      ],
+      "yaw_rad": 3.141592653589793
+    }
+  ],
+  "chart": {
+    "center": [
+      0,
+      0
+    ],
+    "extent": 60
+  },
+  "scanner_spot": [
+    0,
+    1,
+    12
+  ]
+}

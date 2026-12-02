@@ -158,6 +158,11 @@ FString FixedRoomFolder(district::MapKind kind) {
     if (kind==district::MapKind::Factory) return Data(TEXT("Factory"));
     if (kind==district::MapKind::FountainGarden) return Data(TEXT("FountainGarden"));
     if (kind==district::MapKind::Cast) return Data(TEXT("Cast"));
+    if (kind==district::MapKind::PrintShop) return Data(TEXT("PrintShop"));
+    if (kind==district::MapKind::RecordRoom) return Data(TEXT("RecordRoom"));
+    if (kind==district::MapKind::BlockStation) return Data(TEXT("BlockStation"));
+    if (kind==district::MapKind::Bindery) return Data(TEXT("Bindery"));
+    if (kind==district::MapKind::RadioBench) return Data(TEXT("RadioBench"));
     return {};
 }
 }
@@ -429,7 +434,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
             if (FPaths::IsSamePath(Folder,FixedRoomFolder(kind))) { Candidate.mapKind=kind; break; }
     }
     // Builder exports shipped as a map keep the stage's stacked floors, but are full game maps.
-    const bool AuthoredStage=BuilderStage || Candidate.mapKind==district::MapKind::Cast;
+    const bool AuthoredStage=BuilderStage || Candidate.mapKind==district::MapKind::Cast || district::isHandmadeArena(Candidate.mapKind);
     Candidate.builderStage=AuthoredStage;
     if (Candidate.nightWorkshop()) Candidate.mapStart={0,-22,0};
     if (Candidate.mapKind==district::MapKind::ScanRoom) Candidate.mapStart={1,1,0};
@@ -440,7 +445,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     if (Candidate.mapKind==district::MapKind::OsakaExpo) Candidate.mapStart={387,-1,0};
     if (Candidate.mapKind==district::MapKind::Factory) Candidate.mapStart={-district::SabotageMatch::gateX,0,0};
     if (Candidate.mapKind==district::MapKind::FountainGarden) Candidate.mapStart={-21,-7,0};
-    const bool leavingRestricted=Game.mapKind==district::MapKind::Apartment || Game.mapKind==district::MapKind::Factory;
+    const bool leavingRestricted=Game.mapKind==district::MapKind::Apartment || Game.mapKind==district::MapKind::Factory || district::isHandmadeArena(Game.mapKind);
     const auto preferred=leavingRestricted && !district::supportsTeamMode(Candidate.mapKind,Game.mode) ? PreferredMapMode : Game.mode;
     Candidate.mode=BuilderStage ? district::Mode::Explore : district::mapMode(Candidate.mapKind,preferred);
     Candidate.killLimit = Game.killLimit;
@@ -486,6 +491,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     std::vector<district::BuilderVolume> Volumes;
     if (!ReadDistrictSettings(Manifest,Geometry.batch.size(),FirstRoad,BatchUse,Candidate.jumpPads,Candidate.hazards,Volumes,
                               TextureIndices,Candidate.authoredShotFloors,Candidate.authoredScanner,Candidate.authoredSpawns,Candidate.authoredChart)) return false;
+    if (district::isHandmadeArena(Candidate.mapKind)) Candidate.mapStart=Candidate.sabotageGate(0);
     uint32 Layout[]={uint32(Candidate.gridWidth),uint32(Candidate.meshFloor)};
     PreparedHash.Update(reinterpret_cast<const uint8*>(Layout),sizeof(Layout));
     if (!BatchUse.empty()) PreparedHash.Update(reinterpret_cast<const uint8*>(BatchUse.data()),BatchUse.size());
@@ -524,6 +530,21 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     for (const auto& Pad : Candidate.jumpPads) {
         const float Values[]={Pad.center.x,Pad.center.y,Pad.center.z,Pad.radius,Pad.landing.x,Pad.landing.y,Pad.landing.z};
         CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
+    }
+    if (district::isHandmadeArena(Candidate.mapKind)) {
+        for (const auto& Spawns : Candidate.authoredSpawns) {
+            const uint32 Count=uint32(Spawns.size());
+            CollisionHash.Update(reinterpret_cast<const uint8*>(&Count),sizeof(Count));
+            for (const auto& Spawn : Spawns) {
+                const float Values[]={Spawn.feet.x,Spawn.feet.y,Spawn.feet.z,Spawn.yaw};
+                CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
+            }
+        }
+        if (Candidate.authoredScanner) {
+            const auto Spot=*Candidate.authoredScanner;
+            const float Values[]={Spot.x,Spot.y,Spot.z};
+            CollisionHash.Update(reinterpret_cast<const uint8*>(Values),sizeof(Values));
+        }
     }
     if (Candidate.mapKind==district::MapKind::OsakaExpo) Candidate.collision.waterCeiling=2.f;
     // Garden rills have modeled, walkable beds 28 cm below the bridge decks.
@@ -792,7 +813,7 @@ bool AMapwarController::InstallDistrict(const FString& NewFolder,bool BuilderSta
     ConfigureGardenReflections(DistrictCamera, Game.mapKind);
     Game.setLoadout(Room.LocalLoadout());
     Game.onElimination=[this](const district::Round& source,const district::Elimination& e) {
-        if (&source==&Game && (!Game.builderStage || Game.mapKind==district::MapKind::Cast))
+        if (&source==&Game && (!Game.builderStage || district::isFixedRoom(Game.mapKind)))
             Profiles.Record(Room.Stage==ERoomStage::Offline ? 0 : Room.LocalId,e.killer,e.victim,e.weapon,e.victimWeapon);
     };
     if (!DistrictSky) DistrictSky=W->SpawnActor<ADistrictSky>();
@@ -1602,8 +1623,15 @@ bool AMapwarController::LobbyInput(float X,float Y,bool Click) {
         else if (edit && (press(EKeys::N) || hit(menu::workshopLocation) || press(EKeys::G) || hit(menu::scanLocation) ||
                           press(EKeys::E) || hit(menu::expoLocation) || press(EKeys::H) || hit(menu::apartmentLocation) ||
                           press(EKeys::F) || hit(menu::factoryLocation) || press(EKeys::J) || hit(menu::gardenLocation) ||
-                          press(EKeys::L) || hit(menu::castLocation))) {
-            const auto selected=(press(EKeys::L) || hit(menu::castLocation)) ? district::MapKind::Cast :
+                          press(EKeys::L) || hit(menu::castLocation) ||
+                          hit(menu::printLocation) || hit(menu::recordLocation) || hit(menu::blockLocation) ||
+                          hit(menu::binderyLocation) || hit(menu::radioLocation))) {
+            const auto selected=hit(menu::printLocation) ? district::MapKind::PrintShop :
+                hit(menu::recordLocation) ? district::MapKind::RecordRoom :
+                hit(menu::blockLocation) ? district::MapKind::BlockStation :
+                hit(menu::binderyLocation) ? district::MapKind::Bindery :
+                hit(menu::radioLocation) ? district::MapKind::RadioBench :
+                (press(EKeys::L) || hit(menu::castLocation)) ? district::MapKind::Cast :
                 (press(EKeys::J) || hit(menu::gardenLocation)) ? district::MapKind::FountainGarden :
                 (press(EKeys::F) || hit(menu::factoryLocation)) ? district::MapKind::Factory :
                 (press(EKeys::H) || hit(menu::apartmentLocation)) ? district::MapKind::Apartment :
@@ -2345,7 +2373,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         if (kind==district::MapKind::ScanRoom) location=TEXT("スキャンルーム");
         if (kind==district::MapKind::Apartment) location=UTF8_TO_TCHAR(menu::apartmentName);
         if (kind==district::MapKind::Factory) location=UTF8_TO_TCHAR(menu::factoryName);
-        if (kind==district::MapKind::Cast) location=UTF8_TO_TCHAR(menu::castName);
+        if (kind==district::MapKind::Cast || district::isHandmadeArena(kind)) location=UTF8_TO_TCHAR(menu::teamArenaName(kind));
         if (kind==district::MapKind::FountainGarden) location=UTF8_TO_TCHAR(menu::gardenName);
         if (kind==district::MapKind::OsakaExpo) location=TEXT("大阪・関西万博（夢洲）");
         const bool ready=solo || room.DistrictsReady();

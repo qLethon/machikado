@@ -151,14 +151,18 @@ inline float bodyHeight(float crouch) {
 inline float eyeHeight(float crouch) { return bodyHeight(crouch) - eyeToCrown; }
 // Map messages use these values. Keep existing district IDs stable.
 // Cast is a Mapwar Builder export (Content/District/Cast) played with its authored spawns and antenna.
-enum class MapKind { City = 0, Pin = 1, NightWorkshop = 2, ScanRoom = 3, OsakaExpo = 4, Apartment = 5, Factory = 6, FountainGarden = 7, Cast = 8 };
+enum class MapKind { City = 0, Pin = 1, NightWorkshop = 2, ScanRoom = 3, OsakaExpo = 4, Apartment = 5, Factory = 6, FountainGarden = 7, Cast = 8,
+                     PrintShop = 9, RecordRoom = 10, BlockStation = 11, Bindery = 12, RadioBench = 13 };
 inline constexpr std::array fixedRooms{MapKind::NightWorkshop, MapKind::ScanRoom, MapKind::OsakaExpo,
-                                      MapKind::Apartment, MapKind::Factory, MapKind::FountainGarden, MapKind::Cast};
+                                      MapKind::Apartment, MapKind::Factory, MapKind::FountainGarden, MapKind::Cast,
+                                      MapKind::PrintShop, MapKind::RecordRoom, MapKind::BlockStation, MapKind::Bindery, MapKind::RadioBench};
+inline bool isHandmadeArena(MapKind kind) { return kind>=MapKind::PrintShop && kind<=MapKind::RadioBench; }
 inline bool isFixedRoom(MapKind kind) { return std::find(fixedRooms.begin(),fixedRooms.end(),kind)!=fixedRooms.end(); }
 enum class Mode { FreeForAll, Explore, CaptureBattery, Sabotage };
 inline bool teamMode(Mode mode) { return mode==Mode::CaptureBattery || mode==Mode::Sabotage; }
 inline bool supportsTeamMode(MapKind kind,Mode mode) {
     if (kind==MapKind::FountainGarden) return teamMode(mode);
+    if (isHandmadeArena(kind)) return mode==((kind==MapKind::PrintShop || kind==MapKind::Bindery) ? Mode::CaptureBattery : Mode::Sabotage);
     if (mode==Mode::CaptureBattery) return kind==MapKind::Apartment || kind==MapKind::NightWorkshop;
     if (mode==Mode::Sabotage) return kind==MapKind::Factory || kind==MapKind::NightWorkshop || kind==MapKind::Cast;
     return false;
@@ -169,6 +173,8 @@ inline MapKind teamArena(MapKind selected,Mode requested) {
 }
 inline Mode mapMode(MapKind kind, Mode preferred) {
     if (supportsTeamMode(kind,preferred)) return preferred;
+    if (isHandmadeArena(kind)) return preferred==Mode::Explore ? Mode::Explore :
+        (supportsTeamMode(kind,Mode::CaptureBattery) ? Mode::CaptureBattery : Mode::Sabotage);
     if (kind==MapKind::Factory || kind==MapKind::Cast) return preferred==Mode::Explore ? Mode::Explore : Mode::Sabotage;
     if (kind==MapKind::Apartment) return Mode::Explore;
     return teamMode(preferred) ? Mode::FreeForAll : preferred;
@@ -823,7 +829,7 @@ struct Round : Runner {
         return standingAt(best);
     }
     Point batteryBase(int team) const {
-        if (mapKind==MapKind::FountainGarden) return sabotageGate(team);
+        if (mapKind==MapKind::FountainGarden || isHandmadeArena(mapKind)) return sabotageGate(team);
         if (!nightWorkshop()) return BatteryMatch::bases[team];
         const float side=team==0 ? -1.f : 1.f;
         return {side,side*35.f,0}; // Clear floor beneath each writing desk.
@@ -841,6 +847,10 @@ struct Round : Runner {
     Point teamGateSpawn(int team,int slot) const {
         constexpr float offsets[]{0,-4,4,-8,8};
         const float side=team==0 ? -1.f : 1.f;
+        if (!authoredSpawns[team].empty()) {
+            const auto feet=authoredSpawns[team][slot%authoredSpawns[team].size()].feet;
+            return {feet.x,feet.y,feet.z+eyeHeight(0)};
+        }
         const auto gate=sabotageGate(team);
         // The garden gates face east/west. Use the back row first, behind the dock.
         if (mapKind==MapKind::FountainGarden)
@@ -852,7 +862,8 @@ struct Round : Runner {
     }
     Point batterySpawn(int id) const {
         const int member=teamSlot(id);
-        if (nightWorkshop() || mapKind==MapKind::FountainGarden) return teamGateSpawn(battery.teams[id],member);
+        if (nightWorkshop() || mapKind==MapKind::FountainGarden || isHandmadeArena(mapKind))
+            return teamGateSpawn(battery.teams[id],member);
         const auto base=batteryBase(battery.teams[id]);
         const float offset=battery.teams[id]==0 ? 1.f : -1.f;
         return roadSpawn(base.x+offset*(2.f+2.f*(member%3)),base.y+2.f*(1+member/3));
@@ -975,7 +986,7 @@ struct Round : Runner {
                        std::hypot(other->player.x-eye.x,other->player.y-eye.y)<2*hitRadius+1.f;
             });
         };
-        if (nightWorkshop() || mapKind==MapKind::FountainGarden) {
+        if (nightWorkshop() || mapKind==MapKind::FountainGarden || isHandmadeArena(mapKind)) {
             const int previous=battery.lastRespawn[id],team=battery.teams[id];
             const int first=previous<0 ? teamSlot(id) : (previous+1)%maxPlayers;
             for (int i=0;i<maxPlayers;++i) {
@@ -1115,7 +1126,7 @@ struct Round : Runner {
         resetForSpawn();
         player = roadSpawn(east,north);
         yaw = random()*2*pi;
-        if (mapKind==MapKind::Cast && !authoredSpawns[0].empty()) {
+        if ((mapKind==MapKind::Cast || isHandmadeArena(mapKind)) && !authoredSpawns[0].empty()) {
             const auto& red=authoredSpawns[0].front();
             player={red.feet.x,red.feet.y,red.feet.z+eyeHeight(0)};
             yaw=red.yaw;
@@ -1710,9 +1721,30 @@ struct Round : Runner {
                 return;
             }
         }
+        if (mapKind==MapKind::RadioBench) {
+            // Let the pad complete its arc without steering into the deck edge.
+            if (bot.airborne) bot.move(*this,dt,0,0,false);
+            else {
+                const auto pad=std::find_if(jumpPads.begin(),jumpPads.end(),[side](const JumpPad& p) {
+                    return p.center.x*side>0;
+                });
+                if (pad!=jumpPads.end()) {
+                    const Point entry{pad->center.x+side*(pad->radius+1.5f),pad->center.y,0};
+                    if (std::hypot(entry.x-bot.player.x,entry.y-bot.player.y)>1.4f &&
+                        std::hypot(pad->center.x-bot.player.x,pad->center.y-bot.player.y)>pad->radius+1.f)
+                        followStreets(bot,route,entry,dt);
+                    else if (!walkTowards(bot,pad->center,dt)) bot.move(*this,dt,0,0,false);
+                }
+            }
+            return;
+        }
         // The floor graph also runs under each platform. Follow the actual stairs
         // and steer around the telescope pedestal or the factory railings on top.
-        const std::array<Point,5> path=mapKind==MapKind::FountainGarden ? std::array<Point,5>{{
+        const std::array<Point,5> path=mapKind==MapKind::RecordRoom ? std::array<Point,5>{{
+            {19*side,33,0},{16*side,33,.3f},{6*side,33,1.8f},{3*side,33,1.8f},spot}} :
+            mapKind==MapKind::BlockStation ? std::array<Point,5>{{
+            {3*side,11,0},{3*side,14,0},{3*side,27,1.8f},{3*side,33,1.8f},spot}} :
+            mapKind==MapKind::FountainGarden ? std::array<Point,5>{{
             {19*side,-3,0},{16*side,-3,0},{7*side,-3,2.7f},{3*side,-3,2.7f},spot}} :
             nightWorkshop() ? std::array<Point,5>{{
             {4*side,27*side,0},{4*side,8.5f*side,6.5f},{5.7f*side,8*side,6.5f},
