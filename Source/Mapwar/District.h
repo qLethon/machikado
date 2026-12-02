@@ -1743,7 +1743,7 @@ struct Round : Runner {
         const std::array<Point,5> path=mapKind==MapKind::RecordRoom ? std::array<Point,5>{{
             {19*side,33,0},{16*side,33,.3f},{6*side,33,1.8f},{3*side,33,1.8f},spot}} :
             mapKind==MapKind::BlockStation ? std::array<Point,5>{{
-            {3*side,11,0},{3*side,14,0},{3*side,27,1.8f},{3*side,33,1.8f},spot}} :
+            {23*side,spot.y,0},{20*side,spot.y,.3f},{8*side,spot.y,spot.z},{3*side,spot.y,spot.z},spot}} :
             mapKind==MapKind::FountainGarden ? std::array<Point,5>{{
             {19*side,-3,0},{16*side,-3,0},{7*side,-3,2.7f},{3*side,-3,2.7f},spot}} :
             nightWorkshop() ? std::array<Point,5>{{

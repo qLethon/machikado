@@ -286,42 +286,49 @@ def records():
 
 
 def station():
-    arena = Arena("BlockStation", "積み木の分岐駅", (183, 139, 117), (74, 71, 94), (227, 194, 98))
-    outline = [(-46,-24),(-15,-24),(0,-12),(15,-24),(46,-24),(46,-2),
-               (18,-2),(10,9),(10,43),(-10,43),(-10,9),(-18,-2),(-46,-2)]
-    arena.build_surface_poly("floor", [outline], 0)
-    arena.edge(outline, 5)
+    arena = Arena("BlockStation", "積み木の車庫", (183, 139, 117), (74, 71, 94), (227, 194, 98))
+    bounds = (-46, -26, 46, 24)
+    arena.build_surface("floor", *bounds, 0)
+    arena.edge(rect_poly(*bounds), 5)
     arena.seats("red", -37, -13, 0)
     arena.seats("blue", 37, -13, math.pi)
     for side, key in ((-1, "red"), (1, "blue")):
         arena.shelter(37*side, -13, side, key)
         x = 28 * side
-        arena.block((x-1,-17,x+1,-8), 2.6, key)
+        arena.block((x-1, -18, x+1, -2), 2.6, key)
+        arena.rack((x-2.2, 4, x+2.2, 8), key, height=2.8)
+
+        # A pair of toy maintenance wagons shelter the low return aisle.
         x = 16 * side
-        arena.block((x-2,-21,x+2,-16), 1.05)
-        arena.rack((x-2.2,-9,x+2.2,-6), key, height=2.8)
-        x = 11 * side
-        arena.block((x-1.3,-6,x+1.3,-1.8), 1.04, "accent")
-        x = 8.5 * side
-        arena.block((x-.45,16,x+.45,21), 1.03, "trim")
-    arena.deck((-7, 26, 7, 42), 1.8)
-    # A two-platform station canopy gives shelter on the landing; the middle
-    # stays open for the scanner and the sides remain available as fallbacks.
-    for x in (-6.4, 6.4):
-        arena.railing((x, 29), (x, 39.7), 1.8)
-        for y in (30, 39):
-            arena.box("steel", (x-.22,y-.22,1.8), (x+.22,y+.22,5.4))
-    for i in range(7):
-        x = -7 + 2*i
-        arena.box("accent" if i%2==0 else "trim", (x,29.4,5.36), (x+2,39.6,5.64))
-    arena.box("glass", (-4.3,39.3,3.88), (4.3,39.6,4.55))
-    for step in range(6):
-        for x in (-5, 1):
-            arena.deck((x, 14+step*2, x+4, 16+step*2), (step+1)*.3)
-    for x in (-6, 6):
-        for y in (30, 38):
-            arena.prism("trim", x, y, -.2, 1.2, .65, sides=8)
-    arena.scanner = [0, 33, 1.8]
+        arena.block((x-4.4, -21, x+4.4, -17), 1.05, "steel")
+        arena.box("accent", (x-4.5, -21.12, .77), (x+4.5, -16.88, .96))
+        for wheel in (-3.3, 3.3):
+            for y in (-20.55, -17.45):
+                arena.prism("rubber", x+wheel, y, .05, .49, .68, sides=12)
+        for bin_x in (-2.6, 2.6):
+            arena.box(key, (x+bin_x-1.15, -20.6, 1.05), (x+bin_x+1.15, -18.2, 1.69))
+
+        x = 10 * side
+        arena.block((x-2.1, -7, x+2.1, -4.6), 1.04, "accent")
+        arena.rack((x-2, 19.3, x+2, 22.3), "paper", height=2.1)
+
+        # Both teams can walk onto the platform through six matching treads.
+        for step in range(6):
+            far = 21 - step*2
+            lo, hi = sorted((side*(far-2), side*far))
+            arena.deck((lo, 10, hi, 16), (step+1)*.3)
+
+    arena.deck((-9, 7, 9, 21), 1.8)
+    for y in (7.2, 20.8):
+        arena.railing((-8.7, y), (8.7, y), 1.8)
+    for x in (-5.2, 5.2):
+        for y in (8.7, 19.3):
+            arena.block((x-.24, y-.24, x+.24, y+.24), 5.4, "steel")
+    for i in range(6):
+        x = -6 + 2*i
+        arena.box("accent" if i%2==0 else "trim", (x, 8.2, 5.36), (x+2, 19.8, 5.64))
+    arena.box("glass", (-3.9, 19.4, 3.88), (3.9, 19.7, 4.55))
+    arena.scanner = [0, 13, 1.8]
     return arena
 
 

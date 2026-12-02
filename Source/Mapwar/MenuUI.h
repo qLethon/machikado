@@ -15,7 +15,7 @@ inline constexpr char castName[] = "キャスト";
 inline const char* teamArenaName(district::MapKind kind) {
     if (kind==district::MapKind::PrintShop) return "印刷工房";
     if (kind==district::MapKind::RecordRoom) return "レコード修理室";
-    if (kind==district::MapKind::BlockStation) return "積み木の分岐駅";
+    if (kind==district::MapKind::BlockStation) return "積み木の車庫";
     if (kind==district::MapKind::Bindery) return "製本棚の回廊";
     if (kind==district::MapKind::RadioBench) return "ラジオ試験台";
     if (kind==district::MapKind::FountainGarden) return gardenName;
