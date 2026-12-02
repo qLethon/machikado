@@ -11,11 +11,13 @@ bool FMapwarScanMarkTest::RunTest(const FString&) {
     using overlay::scanMarkAlpha;
     TestTrue(TEXT("No mark before the claim or while the 0.3 s diamonds close"),
         scanMarkAlpha(-1)==0 && scanMarkAlpha(0)==0 && scanMarkAlpha(.29f)==0);
-    TestTrue(TEXT("The first scan lands at full strength and fades out over one second"),
-        scanMarkAlpha(.3f)==1 && FMath::IsNearlyEqual(scanMarkAlpha(.8f),.5f,1.e-4f) && scanMarkAlpha(1.31f)==0);
-    TestTrue(TEXT("Between scans the enemies are hidden"),scanMarkAlpha(3.f)==0 && scanMarkAlpha(5.29f)==0);
+    TestTrue(TEXT("The first scan lands at full opacity and fades to half opacity over one second"),
+        scanMarkAlpha(.3f)==1 && FMath::IsNearlyEqual(scanMarkAlpha(.8f),.75f,1.e-4f) &&
+        FMath::IsNearlyEqual(scanMarkAlpha(1.3f),.5f,1.e-4f));
+    TestTrue(TEXT("The wall marker stays half transparent throughout the gap between scans"),
+        scanMarkAlpha(3.f)==.5f && scanMarkAlpha(5.29f)==.5f);
     TestTrue(TEXT("The scan repeats every five seconds"),
-        FMath::IsNearlyEqual(scanMarkAlpha(5.3f),1.f,1.e-4f) &&FMath::IsNearlyEqual(scanMarkAlpha(10.8f),.5f,1.e-3f));
+        FMath::IsNearlyEqual(scanMarkAlpha(5.3f),1.f,1.e-4f) && FMath::IsNearlyEqual(scanMarkAlpha(10.8f),.75f,1.e-3f));
 
     Round game;
     game.gridWidth=60;

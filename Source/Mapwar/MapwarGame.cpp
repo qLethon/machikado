@@ -2456,7 +2456,7 @@ void AMapwarHUD::DrawGameHUD(AMapwarController* PC) {
         Canvas->K2_DrawTriangle(nullptr,{Tri});
     },[&] {
         auto Party=district::overlay::partyMap(G,PC->Room,Canvas);
-        Party.scanPulse=district::overlay::scanMarkAlpha(ScanSince)>0;
+        Party.scanPulse=district::overlay::scanMarkAlpha(ScanSince)>district::overlay::scanIdleAlpha;
         return Party;
     }());
     if (G.battle()) DrawBattleOverlay(PC,UI);

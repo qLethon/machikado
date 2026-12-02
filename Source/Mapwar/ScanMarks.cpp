@@ -7,7 +7,7 @@
 
 // Sabotage antenna marks. They are drawn over the world, so walls never hide them:
 // the antenna on the floor floats as a badge, and after a team claims it the
-// enemies are marked every five seconds, each mark fading out over one second.
+// enemy marks pulse every five seconds and fade to half opacity between pulses.
 namespace {
 const FLinearColor Mint(.28f,.85f,.66f), Shade(.008f,.017f,.021f);
 FLinearColor TeamColor(int team) { return FLinearColor(team==0 ? FColor(255,113,125) : FColor(99,185,255)); }
@@ -76,6 +76,10 @@ void AMapwarHUD::DrawScanMarks(AMapwarController* PC,float Scale) {
     const int Enemy=1-Game.sabotage.scanner;
     const FLinearColor Color=TeamColor(Enemy);
     const float Mark=18.f*Scale;
+    const float Alpha=district::overlay::scanMarkAlpha(ScanSince);
+    // Each pulse lands slightly large and settles to the mark size.
+    const float Age=(1-Alpha)/(1-district::overlay::scanIdleAlpha);
+    const float Pop=1+.3f*FMath::Max(0.f,1-Age/.15f);
     for (int Id=0;Id<district::maxPlayers;++Id) {
         if (!Party.scannedEnemies[Id]) continue;
         const auto Eye=*Party.scannedEnemies[Id];
@@ -90,11 +94,6 @@ void AMapwarHUD::DrawScanMarks(AMapwarController* PC,float Scale) {
             DiamondOutline(Canvas,Center,Radius,FMath::Lerp(7.f,3.f,T)*Scale,Faded(Color,.55f+.45f*T));
             continue;
         }
-        const float Alpha=district::overlay::scanMarkAlpha(ScanSince);
-        if (Alpha<=0) continue;
-        // Each pulse lands slightly large and settles to the mark size.
-        const float Age=1-Alpha;
-        const float Pop=1+.3f*FMath::Max(0.f,1-Age/.15f);
         Badge(Canvas,Target,Size*Pop,Color,Alpha);
     }
 }
